@@ -33,6 +33,7 @@
                                       :actual string?}]
                            'erroring [{:type :error
                                        :fault true
+                                       :outside-test matchers/absent
                                        :error #(instance? ExceptionInfo %)
                                        :line some?}]
                            'two-assertions [{:type :pass :index 0}
@@ -91,6 +92,7 @@
   (is+ {:summary {:ns 1 :test 0 :error 1}
         :results {'orchard.test-fixtures.throwing-fixture
                   {'throwing-fixture [{:type :error
+                                       :outside-test true
                                        :message "Uncaught exception in test fixture"}]}}}
        (sut/run-var-query {:ns-query {:exactly ['orchard.test-fixtures.throwing-fixture]}})))
 
@@ -105,6 +107,7 @@
     (is+ {:summary {:ns 2 :error 1}
           :results {'orchard.test-fixtures.throwing-hook
                     {'test-ns-hook [{:type :error
+                                     :outside-test true
                                      :message "Uncaught exception in test-ns-hook"
                                      :error #(instance? ExceptionInfo %)
                                      :line int?}]}

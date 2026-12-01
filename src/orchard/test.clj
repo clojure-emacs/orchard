@@ -7,6 +7,10 @@
   pretty-printed expected/actual values, so a client can render them without
   evaluating anything else.
 
+  An error thrown by a fixture or a `test-ns-hook` is filed under the name of
+  the fixture or the hook, and has `:outside-test true`, since the tests it
+  was to run didn't.
+
   Pass an `:on-event` function in the options of `run-var-query` or
   `run-namespaces` to be told about progress while the run is under way,
   instead of only getting the report at the end. It's called on the thread
@@ -301,12 +305,13 @@
                               :actual (:markup m))))
 
 (defn- report-uncaught-error
-  "Report `e`, thrown outside of any assertion, as an error of var `v` in
-  namespace object `ns`."
+  "Report `e`, thrown outside of any test, as an error of var `v` in namespace
+  object `ns`. The result has `:outside-test` set, which tells it from the
+  error of a test that threw."
   [ns v e message]
   (binding [test/*testing-vars* (list v)]
-    (report {:type :error, :fault true, :expected nil, :actual e
-             :message message}))
+    (report {:type :error, :fault true, :outside-test true, :expected nil
+             :actual e, :message message}))
   (emit-var-results! (ns-name ns) (var-name v)))
 
 (defn report-fixture-error
