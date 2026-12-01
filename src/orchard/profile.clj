@@ -97,7 +97,7 @@
   "Return true if `v` contains a profilable function."
   [v]
   (let [v (resolve-var v)]
-    (and (ifn? @v) (not (:macro (meta v))))))
+    (and (fn? @v) (not (:macro (meta v))))))
 
 (defn profiled?
   "Return true if `v` is already profiled."
