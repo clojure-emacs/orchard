@@ -35,6 +35,16 @@
 (defn- shared-prefix-longer [x]
   (symbol? x))
 
+(defn- dispatch-dep [x]
+  (:kind x))
+
+(defn- method-dep [x]
+  (:name x))
+
+(defmulti test-render (fn [x] (dispatch-dep x)))
+(defmethod test-render :one [x] (method-dep x))
+(defmethod test-render :many [x] (map #(method-dep %) (:items x)))
+
 ;; Supports #'fn-deps-test
 (deftest sample-test
   (is (xref/fn-refs #'dummy-fn)))
@@ -72,7 +82,14 @@
     (is+ (mc/equals #{#'clojure.core/keyword?})
          (xref/fn-deps #'shared-prefix))
     (is+ (mc/equals #{#'clojure.core/symbol?})
-         (xref/fn-deps #'shared-prefix-longer))))
+         (xref/fn-deps #'shared-prefix-longer)))
+
+  (testing "with a multimethod, covers its methods and its dispatch fn"
+    (doseq [v [#'test-render test-render]]
+      (is+ (mc/equals #{#'orchard.xref-test/dispatch-dep
+                        #'orchard.xref-test/method-dep
+                        #'clojure.core/map})
+           (xref/fn-deps v)))))
 
 ;; The mere presence of this var can reproduce a certain issue. See:
 ;; https://github.com/clojure-emacs/orchard/issues/135#issuecomment-939731698
@@ -127,7 +144,11 @@
   (testing "that a fn whose name starts with the caller's isn't taken for a caller"
     (let [refs (set (xref/fn-refs #'symbol?))]
       (is (contains? refs #'shared-prefix-longer))
-      (is (not (contains? refs #'shared-prefix))))))
+      (is (not (contains? refs #'shared-prefix)))))
+
+  (testing "that usage from inside a defmethod is found"
+    (is+ (mc/embeds [#'orchard.xref-test/test-render])
+         (xref/fn-refs #'method-dep))))
 
 ;;; Protocol and multimethod implementations
 
