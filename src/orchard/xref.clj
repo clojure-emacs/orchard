@@ -6,7 +6,8 @@
    [clojure.set :as set]
    [clojure.string :as str]
    [orchard.query :as q])
-  (:import (java.lang.ref Reference)
+  (:import (clojure.lang MultiFn)
+           (java.lang.ref Reference)
            (java.lang.reflect Modifier)
            (java.util.function BiConsumer)))
 
@@ -16,13 +17,18 @@
       test ;; for deftests, :test metadata contains the actual test implementation, with all the interesting contents.
       (var-get var-ref))))
 
-(defn- to-fn
-  "Convert `thing` to a function value."
+(defn- to-fns
+  "Return the functions whose code makes up `thing`, which can be a function
+  value, a var or a symbol: the function itself or, for a multimethod, its
+  methods and its dispatch function."
   [thing]
-  (cond
-    (var? thing) (var->fn thing)
-    (symbol? thing) (var->fn (find-var thing))
-    (fn? thing) thing))
+  (let [f (cond
+            (var? thing) (var->fn thing)
+            (symbol? thing) (var->fn (find-var thing))
+            (or (fn? thing) (instance? MultiFn thing)) thing)]
+    (cond
+      (instance? MultiFn f) (filter fn? (cons (.dispatchFn ^MultiFn f) (vals (methods f))))
+      (some? f) [f])))
 
 (defn fn-deps-class
   "Returns a set with all the functions invoked by `v`.
@@ -62,27 +68,37 @@
 
 (defn fn-deps
   "Returns a set with all the functions invoked inside `v` or any contained anonymous functions.
-  `v` can be a function value, a var or a symbol.
+  `v` can be a function value, a var or a symbol. For a multimethod, that's
+  the functions its methods and its dispatch function invoke.
    If a function was defined multiple times, old lambda deps will
    be returned.
    This does not return functions marked with meta :inline like `+`
    since they are already compiled away at this point."
   {:added "0.5"}
   [v]
-  (when-let [^clojure.lang.AFn v (to-fn v)]
-    (let [f-class-name (-> v .getClass .getName)
-          deps (volatile! #{})
+  (when-let [fns (seq (to-fns v))]
+    (let [f-class-names (mapv #(.getName (class %)) fns)
+          deps (volatile! {})
           _ (.forEach
              class-cache
              (reify BiConsumer
                (accept [_ k v]
-                 (when (owned-by? k f-class-name)
-                   (vswap! deps into (fn-deps-class (.get ^Reference v)))))))
-          ;; if there's no deps the class is most likely AoT compiled,
-          ;; try to access it directly
-          result (if (empty? @deps)
-                   (fn-deps-class (.getClass v))
-                   @deps)]
+                 ;; A loop, as this runs for every loaded class and `some`
+                 ;; would allocate each time.
+                 (loop [i 0]
+                   (when (< i (count f-class-names))
+                     (let [owner (nth f-class-names i)]
+                       (if (owned-by? k owner)
+                         (vswap! deps update owner (fnil into #{})
+                                 (fn-deps-class (.get ^Reference v)))
+                         (recur (inc i)))))))))
+          result (into #{}
+                       (mapcat (fn [f]
+                                 ;; if there's no deps the class is most likely
+                                 ;; AoT compiled, try to access it directly
+                                 (or (not-empty (get @deps (.getName (class f))))
+                                     (fn-deps-class (class f)))))
+                       fns)]
       ;; Re-resolve all vars to pick up the freshest. This is important because
       ;; there can be two seemingly equal #'foo.bar/baz var objects in the
       ;; result. That can happen as one re-evaluates code and the old var hasn't
