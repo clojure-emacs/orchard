@@ -3,6 +3,7 @@
    [clojure.edn]
    [clojure.string :as str]
    [clojure.test :as t :refer [is are deftest testing]]
+   [orchard.print :as print]
    [orchard.test.util :refer [with-out-str-rn]]
    [orchard.trace :as sut]
    [orchard.trace-test.sample-ns :as sample-ns]))
@@ -272,15 +273,10 @@
       (sut/untrace-var* #'function-that-throws))))
 
 (deftest trace-what-tracing-calls-test
-  ;; Calling any of these through its var used to recurse into tracing.
-  (doseq [mode [:repl :listeners]
-          [v f expected] [[#'clojure.core/str #(str "a" 1) "a1"]
-                          [#'clojure.core/apply #(apply + [1 2]) 3]
-                          [#'clojure.core/map #(doall (map inc [1 2])) [2 3]]
-                          [#'clojure.core/hash-map #(hash-map :a 1) {:a 1}]
-                          [#'clojure.core/swap! #(swap! (atom 1) inc) 2]
-                          [#'clojure.core/into #(into [] [1]) [1]]]]
-    (testing (str v " in " mode)
+  ;; Tracing prints the args and the value with this, and calling it through
+  ;; its var would recurse into tracing.
+  (doseq [mode [:repl :listeners]]
+    (testing (str "in " mode)
       (let [events (atom [])
             listener #(swap! events conj %)
             result (atom nil)]
@@ -288,16 +284,50 @@
         (sut/add-trace-listener listener)
         (try
           (let [out (with-out-str-rn
-                      (sut/trace-var* v)
-                      (try (reset! result (f))
+                      (sut/trace-var* #'print/print-str)
+                      (try (reset! result (print/print-str :a))
                            (catch StackOverflowError e (reset! result e))
-                           (finally (sut/untrace-var* v))))]
-            (is (= expected @result))
+                           (finally (sut/untrace-var* #'print/print-str))))]
+            (is (= ":a" @result))
             (is (str/includes? (if (= :repl mode) out (pr-str @events))
-                               (str (symbol v)))))
+                               "orchard.print/print-str")))
           (finally
             (sut/remove-trace-listener listener)
             (sut/set-output-mode! :repl)))))))
+
+(def ^:private a-map {:port 8080})
+
+(defmulti ^:private a-multimethod :shape)
+(defmethod a-multimethod :square [{:keys [side]}] (* side side))
+
+(defmacro ^:private a-macro [x] x)
+
+(deftest traceable?-test
+  (is (sut/traceable? #'sample-ns/qux))
+  (is (sut/traceable? #'a-multimethod))
+  (testing "not a var holding something else, as tracing replaces the value with a fn"
+    (is (not (sut/traceable? #'a-map)))
+    (is (not (sut/traceable? #'a-macro))))
+  (testing "not the vars of the namespaces tracing and the REPL's tooling call all the time"
+    (is (not (sut/traceable? #'clojure.core/map)))
+    (is (not (sut/traceable? #'clojure.string/join)))
+    (is (not (sut/traceable? #'sut/trace-var*))))
+  (testing "trace-var* leaves the others alone"
+    (is (nil? (sut/trace-var* #'a-map)))
+    (is (nil? (sut/trace-var* #'clojure.core/map)))
+    (is (= {:port 8080} a-map))
+    (is (not (sut/traced? #'clojure.core/map))))
+  (testing "trace-ns* does nothing for those namespaces"
+    (is (nil? (sut/trace-ns* 'clojure.string)))
+    (is (not (sut/traced? #'clojure.string/join))))
+  (testing "a traced multimethod still works"
+    (sut/trace-var* #'a-multimethod)
+    (try
+      (let [result (atom nil)
+            out (with-out-str-rn (reset! result (a-multimethod {:shape :square :side 2})))]
+        (is (= 4 @result))
+        (is (str/includes? out "orchard.trace-test/a-multimethod")))
+      (finally (sut/untrace-var* #'a-multimethod)))))
 
 (deftest lazy-value-test
   ;; Printing a lazy value realizes it, and the traced fns that calls outside

@@ -187,11 +187,22 @@
   []
   @output-mode)
 
+(def ^:private untraceable-nses
+  "The namespaces whose vars are never traced. Tracing itself, nREPL and
+  cider-nrepl call them all the time, so a traced var of theirs would flood
+  the output with calls the user didn't make."
+  '#{clojure.core clojure.string orchard.trace})
+
 (defn traceable?
-  "Return true if the given var can be traced."
+  "Return true if the given var can be traced: it holds a function or a
+  multimethod, isn't a macro, and isn't in `clojure.core`, `clojure.string` or
+  `orchard.trace`."
   [v]
-  (let [v (resolve-var v)]
-    (and (ifn? @v) (not (:macro (meta v))))))
+  (let [v (resolve-var v)
+        value @v]
+    (boolean (and (or (fn? value) (instance? clojure.lang.MultiFn value))
+                  (not (:macro (meta v)))
+                  (not (untraceable-nses (ns-name (.ns v))))))))
 
 (defn traced?
   "Return true if the given var is currently traced."
@@ -200,9 +211,9 @@
     (contains? (meta v) ::traced)))
 
 (defn trace-var*
-  "If the specified Var holds an IFn and is not marked as a macro, its
-  contents is replaced with a version wrapped in a tracing call;
-  otherwise nothing happens. Can be undone with `untrace-var*`."
+  "If the specified Var is `traceable?`, its contents is replaced with a
+  version wrapped in a tracing call; otherwise nothing happens. Can be undone
+  with `untrace-var*`."
   [v]
   (let [v (resolve-var v)
         ns (.ns v)
@@ -233,10 +244,10 @@
   "Trace all Vars in the given namespace. Can be undone with `untrace-ns*`. `ns`
   should be a namespace object or a symbol.
 
-  No-op for clojure.core and orchard.trace."
+  No-op for the namespaces whose vars aren't `traceable?`."
   [ns]
   (let [ns (the-ns ns)]
-    (when-not ('#{clojure.core orchard.trace} (.name ns))
+    (when-not (untraceable-nses (.name ns))
       (->> (ns-interns ns)
            vals
            (filter (comp fn? var-get))
