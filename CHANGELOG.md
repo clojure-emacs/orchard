@@ -6,16 +6,14 @@
 
 ## master (unreleased)
 
-- [#446](https://github.com/clojure-emacs/orchard/pull/446): Namespaces: keep the namespaces whose names start with `deps.` in `loaded-namespaces` and namespace queries, which took them for the dependencies mranderson inlined in 2015.
-- [#447](https://github.com/clojure-emacs/orchard/pull/447): Namespaces: add `tooling-namespace?`, true of the namespaces of nREPL, refactor-nrepl, cider-nrepl and the libraries cider-nrepl uses when their sources aren't in the project's directory, and the `:exclude-tooling?` key of namespace queries, which leaves them out.
+- [#447](https://github.com/clojure-emacs/orchard/pull/447): Namespaces: add `:exclude-tooling?` option to `query`.
 
 ## 0.48.0 (2026-10-28)
 
 - [#418](https://github.com/clojure-emacs/orchard/pull/418): Pretty-print: keep indentation and line accounting intact for multi-line object representations.
-- [#436](https://github.com/clojure-emacs/orchard/issues/436): Trace: don't trace the calls tracing makes itself into Clojure, orchard, nREPL and cider-nrepl, so tracing a fn it uses, like `str` or `map`, no longer overflows the stack.
-- [#435](https://github.com/clojure-emacs/orchard/issues/435): Trace: end a traced call that throws with a `└─✗` line naming the exception, and a `:throw` event for listeners, before rethrowing.
-- [#441](https://github.com/clojure-emacs/orchard/pull/441): Leave the Maven Central mirror the build uses out of the published pom, where 0.47.0 listed it.
-- [#434](https://github.com/clojure-emacs/orchard/issues/434): Query: leave the project namespaces that didn't load out of `namespaces`, which threw a NullPointerException once one had failed.
+- [#436](https://github.com/clojure-emacs/orchard/issues/436): Trace: don't trace Clojure and tooling function that tracing itself uses.
+- [#435](https://github.com/clojure-emacs/orchard/issues/435): Trace: mark traced calls that threw an exception.
+- [#434](https://github.com/clojure-emacs/orchard/issues/434): Query: remove failed to load namespaces from `namespaces` result.
 
 ## 0.47.0 (2026-10-27)
 
