@@ -1,6 +1,6 @@
 (ns orchard.profile-test
   (:require
-   [clojure.test :as t :refer [deftest testing]]
+   [clojure.test :as t :refer [deftest is testing]]
    [matcher-combinators.matchers :as matchers]
    [orchard.profile :as sut]
    [orchard.test.util :refer [is+]]
@@ -8,6 +8,24 @@
 
 (defn- run-fns []
   (dotimes [_ 10] (sample-ns/qux "abc" "efg")))
+
+(def ^:private a-map {:port 8080})
+
+(defmulti ^:private a-multimethod :shape)
+
+(defmacro ^:private a-macro [x] x)
+
+(deftest profilable?-test
+  (is (sut/profilable? #'sample-ns/qux))
+  (testing "only vars holding functions are, as profiling replaces the value with one"
+    (is (not (sut/profilable? #'a-map)))
+    (is (not (sut/profilable? #'a-multimethod)))
+    (is (not (sut/profilable? #'a-macro))))
+  (testing "profile-var leaves the others alone"
+    (is (nil? (sut/profile-var #'a-map)))
+    (is (nil? (sut/profile-var #'a-multimethod)))
+    (is (= {:port 8080} a-map))
+    (is (instance? clojure.lang.MultiFn a-multimethod))))
 
 (deftest basic-profiling-test
   (sut/clear)
