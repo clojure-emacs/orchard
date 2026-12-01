@@ -51,6 +51,15 @@
     (.setAccessible classCache* true)
     (.get classCache* clojure.lang.DynamicClassLoader)))
 
+(defn- owned-by?
+  "True if the class named `class-name` is the function class `fn-class-name` or
+  one of the classes nested in it. The compiler names those after the
+  surrounding function class, followed by a `$`."
+  [^String class-name ^String fn-class-name]
+  (and (str/starts-with? class-name fn-class-name)
+       (or (= (count class-name) (count fn-class-name))
+           (= \$ (.charAt class-name (count fn-class-name))))))
+
 (defn fn-deps
   "Returns a set with all the functions invoked inside `v` or any contained anonymous functions.
   `v` can be a function value, a var or a symbol.
@@ -62,14 +71,12 @@
   [v]
   (when-let [^clojure.lang.AFn v (to-fn v)]
     (let [f-class-name (-> v .getClass .getName)
-          ;; Uses the implementation detail that the compiler always prefixes
-          ;; names of lambdas with the name of its surrounding function class.
           deps (volatile! #{})
           _ (.forEach
              class-cache
              (reify BiConsumer
                (accept [_ k v]
-                 (when (str/starts-with? k f-class-name)
+                 (when (owned-by? k f-class-name)
                    (vswap! deps into (fn-deps-class (.get ^Reference v)))))))
           ;; if there's no deps the class is most likely AoT compiled,
           ;; try to access it directly

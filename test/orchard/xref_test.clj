@@ -28,6 +28,13 @@
          #'clojure.core/resolve}
        (xref/fn-deps-class (class xref/fn-deps-class))))
 
+;; These two share a name prefix, and so do their classes.
+(defn- shared-prefix [x]
+  (keyword? x))
+
+(defn- shared-prefix-longer [x]
+  (symbol? x))
+
 ;; Supports #'fn-deps-test
 (deftest sample-test
   (is (xref/fn-refs #'dummy-fn)))
@@ -59,7 +66,13 @@
 
   (testing "AoT compiled functions return deps"
     (is+ (mc/equals #{#'clojure.core/conj})
-         (xref/fn-deps reverse))))
+         (xref/fn-deps reverse)))
+
+  (testing "leaves out the deps of a fn whose name starts with this one's"
+    (is+ (mc/equals #{#'clojure.core/keyword?})
+         (xref/fn-deps #'shared-prefix))
+    (is+ (mc/equals #{#'clojure.core/symbol?})
+         (xref/fn-deps #'shared-prefix-longer))))
 
 ;; The mere presence of this var can reproduce a certain issue. See:
 ;; https://github.com/clojure-emacs/orchard/issues/135#issuecomment-939731698
@@ -72,10 +85,12 @@
 
 (deftest fn-transitive-deps-test
   (is+ (mc/set-embeds
-        #{#'orchard.xref-test/fn-deps-test #'orchard.xref-test/fn-dep #'clojure.core/even?
+        #{#'orchard.xref-test/fn-dep #'clojure.core/even?
           #'clojure.core/filter #'orchard.xref-test/fn-transitive-dep #'clojure.core/map
-          #'clojure.test/test-var #'clojure.core/range #'clojure.core/inc'})
-       (xref/fn-transitive-deps dummy-fn)))
+          #'clojure.core/range #'clojure.core/inc'})
+       (xref/fn-transitive-deps dummy-fn))
+  (testing "doesn't follow a fn whose name starts with a dep's"
+    (is (not (contains? (xref/fn-transitive-deps dummy-fn) #'fn-deps-test)))))
 
 (deftest fn-refs-test
   (testing "with a fn value"
@@ -107,7 +122,12 @@
 
   (testing "that usage from inside an anonymous function is found"
     (is+ (mc/embeds [#'orchard.xref-test/dummy-fn])
-         (xref/fn-refs #'fn-dep))))
+         (xref/fn-refs #'fn-dep)))
+
+  (testing "that a fn whose name starts with the caller's isn't taken for a caller"
+    (let [refs (set (xref/fn-refs #'symbol?))]
+      (is (contains? refs #'shared-prefix-longer))
+      (is (not (contains? refs #'shared-prefix))))))
 
 ;;; Protocol and multimethod implementations
 
