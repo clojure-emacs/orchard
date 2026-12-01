@@ -7,6 +7,7 @@
 ## master (unreleased)
 
 - [#447](https://github.com/clojure-emacs/orchard/pull/447): Namespaces: add `:exclude-tooling?` option to `query`.
+- [#448](https://github.com/clojure-emacs/orchard/issues/448): Test: mark the errors thrown outside of any test with `:outside-test`.
 
 ## 0.48.0 (2026-10-28)
 
