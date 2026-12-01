@@ -21,13 +21,13 @@
 
 (def ^:dynamic *honor-print-method*
   "When true, records and collections whose type defines a custom
-  `print-method` are printed with it instead of orchard's structural printer.
+  `print-method` are printed with it instead of Orchard's structural printer.
   Bind to false where structural output is preferable regardless of the type's
   own representation."
   true)
 
 (def ^:private generic-print-methods
-  "The collection interfaces whose `print-method` implementations orchard
+  "The collection interfaces whose `print-method` implementations Orchard
   replaces with its own structural printing.  A value whose `print-method` is
   more specific than these has a deliberate custom representation (see
   `custom-print-method?`)."
@@ -39,25 +39,25 @@
   "True if `x` has a `print-method` more specific than the generic collection
   implementations - i.e. a deliberate custom textual representation that orchard
   should use instead of traversing the value's structure (e.g. `tech.ml.dataset`
-  datasets).  Relies on the multimethod's own dispatch cache, so redefined
-  `print-method` implementations are always picked up."
+  datasets)."
   [x]
   (when *honor-print-method*
     (try
       (when-let [m (get-method print-method (class x))]
-        (not (some #(identical? m (get-method print-method %))
-                   generic-print-methods)))
+        (not-any? #(identical? m (get-method print-method %))
+                  generic-print-methods))
       ;; get-method throws when several implementations match a class and none
       ;; is preferred.  Print such values structurally.
-      (catch Exception _ nil))))
+      (catch Exception _))))
 
 (defn- structural-tag
   "Return the `print` dispatch value for the collection types that orchard
-  prints structurally, nil for other types.  Clojure maps implement
-  java.util.Map, so the Map clause covers them too.  Don't add an
-  IPersistentMap clause here: the :map printer requires java.util.Map, so
-  IPersistentMap-only types must keep falling through to :default."
+  prints structurally, nil for other types."
   [x]
+  ;; IPersistentMap is omitted intentionally. java.util.Map already covers all
+  ;; PHMs and other normal maps. However, a type might only implement
+  ;; IPersistentMap and not Map, and :map printer requires Map interface to be
+  ;; implemented.
   (cond (instance? IRecord x)           :record
         (instance? Map x)               :map
         (instance? IPersistentVector x) :vector
@@ -75,8 +75,6 @@
       (instance? Number x)            :scalar
       (instance? Symbol x)            :scalar
       (instance? Keyword x)           :keyword
-      ;; Records and collections may define a custom `print-method`; prefer it
-      ;; over structural printing so their intended representation is kept.
       (structural-tag x)              (if (custom-print-method? x)
                                         :custom
                                         (structural-tag x))
@@ -226,20 +224,12 @@
               (.getName (class x))))
   (print-map x w))
 
-(defn- print-structurally
-  "Print `x` with orchard's own structural printer even if its type has a
-  custom `print-method`."
-  [x, ^Writer w]
-  ((get-method print (structural-tag x)) x w))
-
 (defmethod print :custom [x, ^Writer w]
-  ;; The value's type defines its own representation - honor it. But a custom
-  ;; print-method is arbitrary user code: if it throws, or overflows the stack
-  ;; on a self-referential value (#412), fall back to structural printing.
-  ;; TotalLimitExceeded extends Error, so it propagates through both catches.
   (try (print-method x w)
-       (catch StackOverflowError _ (print-structurally x w))
-       (catch Exception _ (print-structurally x w))))
+       (catch StackOverflowError _
+         (binding [*honor-print-method* false] (print x w)))
+       (catch Exception _
+         (binding [*honor-print-method* false] (print x w)))))
 
 (defmethod print :array [x, ^Writer w]
   (let [ct (.getName (or (.getComponentType (class x)) Object))
