@@ -12,6 +12,7 @@
 - [#436](https://github.com/clojure-emacs/orchard/issues/436): Trace: refuse to trace the vars of `clojure.core` and `clojure.string`, and the ones that don't hold functions.
 - [#451](https://github.com/clojure-emacs/orchard/pull/451): Xref: fix `fn-deps` and `fn-refs` confusing fns whose names share a prefix.
 - [#451](https://github.com/clojure-emacs/orchard/pull/451): Xref: cover multimethods in `fn-deps` and `fn-refs`.
+- [#454](https://github.com/clojure-emacs/orchard/pull/454): Xref: add `multimethod-impls`, which locates the `defmethod`s of a multimethod.
 
 ## 0.48.0 (2026-10-28)
 
