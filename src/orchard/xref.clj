@@ -3,10 +3,12 @@
   references."
   {:added "0.5"}
   (:require
+   [clojure.java.io :as io]
    [clojure.set :as set]
    [clojure.string :as str]
    [orchard.query :as q])
-  (:import (clojure.lang MultiFn)
+  (:import (clojure.lang LineNumberingPushbackReader MultiFn)
+           (java.io StringReader)
            (java.lang.ref Reference)
            (java.lang.reflect Modifier)
            (java.util.function BiConsumer)))
@@ -200,12 +202,121 @@
 
 (defn multimethod-dispatch-values
   "Return the dispatch values of multimethod `m` (a var or a `MultiFn`).
-  Each value is rendered with `pr-str`.  Per-`defmethod` source locations are
-  not available at runtime, so none are included."
+  Each value is rendered with `pr-str`.  `multimethod-impls` returns them with
+  the source locations of their methods, and this may go away in its favor."
   {:added "0.43"}
   [m]
   (let [mf (if (var? m) (deref m) m)]
     (->> (methods mf) keys (map pr-str) sort vec)))
+
+(defn- defining-ns
+  "The namespace that the function `f` was compiled in, going by the name of
+  its class, or nil if it's gone."
+  [f]
+  (let [class-name (.getName (class f))
+        i (.indexOf class-name "$")]
+    (when (pos? i)
+      (find-ns (symbol (Compiler/demunge (subs class-name 0 i)))))))
+
+(defn- ns-source-files
+  "The source files of namespace object `ns`, as the `:file` metadata of its
+  vars has them. A namespace can span several, like `clojure.core` does."
+  [ns]
+  (distinct (keep (comp :file meta) (vals (ns-interns ns)))))
+
+(defn- read-source-forms
+  "Read the forms of source `file` (a resource name or a path) as code of
+  namespace object `ns`, evaluating nothing. Returns the forms up to the first
+  one that can't be read, and nil if there's no such file or it doesn't
+  mention `word`, which saves reading most files."
+  [ns ^String file ^String word]
+  (when-let [source (or (io/resource file)
+                        (let [f (io/file file)]
+                          (when (.isFile f) f)))]
+    (let [text (slurp source)]
+      (when (str/includes? text word)
+        (with-open [reader (LineNumberingPushbackReader. (StringReader. text))]
+          (binding [*ns* ns ; for ::keywords
+                    *read-eval* false
+                    ;; Only #inst and #uuid get read, by `default-data-readers`.
+                    *data-readers* {}
+                    *default-data-reader-fn* tagged-literal]
+            (loop [forms []]
+              (let [form (try (read {:read-cond :allow, :eof ::eof} reader)
+                              (catch Exception _ ::eof)
+                              ;; from something nested very deep
+                              (catch StackOverflowError _ ::eof))]
+                (if (identical? ::eof form)
+                  forms
+                  (recur (conj forms form)))))))))))
+
+(defn- safe-resolve [ns sym]
+  (try (ns-resolve ns sym)
+       (catch Exception _)
+       ;; from a class that doesn't load
+       (catch LinkageError _)))
+
+(defn- defmethod-forms
+  "The `defmethod` forms of multimethod var `mm-var` in `form`, read in
+  namespace object `ns`, at any depth short of a `comment` or a quoted form."
+  [ns mm-var form]
+  (filter (fn [x]
+            (and (seq? x)
+                 (symbol? (first x))
+                 (= "defmethod" (name (first x)))
+                 (nnext x)
+                 (= #'clojure.core/defmethod (safe-resolve ns (first x)))
+                 (= mm-var (safe-resolve ns (second x)))))
+          (tree-seq #(and (coll? %)
+                          (not (and (seq? %) ('#{comment quote} (first %)))))
+                    seq
+                    form)))
+
+(defn- written-dispatch-value
+  "The dispatch value that `form`, the one a `defmethod` in namespace object
+  `ns` was written with, most likely evaluates to: what's quoted, the class a
+  symbol names, and anything else as it is. Nothing gets evaluated, so a
+  computed value isn't found."
+  [ns form]
+  (cond
+    (and (seq? form) (= 'quote (first form))) (second form)
+    (symbol? form) (let [resolved (safe-resolve ns form)]
+                     (if (class? resolved) resolved form))
+    (vector? form) (mapv #(written-dispatch-value ns %) form)
+    :else form))
+
+(defn- defmethod-locations
+  "Map the dispatch values of the methods that namespace object `ns` wrote for
+  multimethod var `mm-var` to the :file, :line and :column of their
+  `defmethod` forms."
+  [ns mm-var]
+  (into {}
+        (for [file (ns-source-files ns)
+              form (read-source-forms ns file (name (symbol mm-var)))
+              method (defmethod-forms ns mm-var form)]
+          [(written-dispatch-value ns (nth method 2))
+           (assoc (select-keys (meta method) [:line :column]) :file file)])))
+
+(defn multimethod-impls
+  "Return the methods of the multimethod var `m`, as maps with the
+  :dispatch-value, rendered with `pr-str`, and the :file, :line and :column of
+  its `defmethod`, sorted by dispatch value.
+
+  Methods don't keep their location, so it comes from reading the sources of
+  the namespaces that defined them, and is left out of a method that wasn't
+  written as a `defmethod` with a literal dispatch value: one defined in a
+  loop, by another macro, with `.addMethod`, or at the REPL only."
+  {:added "0.49"}
+  [m]
+  (let [locations (memoize (fn [ns]
+                             (try (defmethod-locations ns m)
+                                  (catch Exception _))))]
+    (->> (methods @m)
+         (map (fn [[k f]]
+                (merge {:dispatch-value (pr-str k)}
+                       (some-> (defining-ns f) locations (get k)))))
+         (sort-by :dispatch-value)
+         vec)))
 
 (defn- protocol-map?
   "True when `val` is a protocol map.

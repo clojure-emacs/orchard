@@ -1,5 +1,6 @@
 (ns orchard.xref-test
   (:require
+   [clojure.string :as str]
    [clojure.test :refer [deftest is testing]]
    [matcher-combinators.matchers :as mc]
    [orchard.test.util :refer [is+]]
@@ -187,6 +188,49 @@
 (deftest multimethod-dispatch-values-test
   (is+ [":circle" ":square"]
        (xref/multimethod-dispatch-values #'test-describe)))
+
+(defmulti test-locate identity)
+(defmethod test-locate :keyword [_])
+(defmethod test-locate ::qualified [_])
+(defmethod test-locate String [_])
+(defmethod test-locate [:pair Long] [_])
+(defmethod test-locate 'quoted [_])
+(defmethod test-locate nil [_])
+(when true
+  (defmethod test-locate :nested [_]))
+(doseq [k [:generated]]
+  (defmethod test-locate k [_]))
+(comment
+  (defmethod test-locate :keyword [_]))
+
+(deftest multimethod-impls-test
+  (let [impls (xref/multimethod-impls #'test-locate)
+        by-value (into {} (map (juxt :dispatch-value identity)) impls)
+        line (:line (meta #'test-locate))]
+    (testing "returns every method, sorted by dispatch value"
+      (is (= (xref/multimethod-dispatch-values #'test-locate)
+             (map :dispatch-value impls))))
+    (testing "locates the defmethod of a literal dispatch value"
+      (is+ {:file #(str/ends-with? % "orchard/xref_test.clj")
+            :line (+ line 1)
+            :column 1}
+           (by-value ":keyword"))
+      (is+ {:line (+ line 2)} (by-value ":orchard.xref-test/qualified"))
+      (is+ {:line (+ line 3)} (by-value "java.lang.String"))
+      (is+ {:line (+ line 4)} (by-value "[:pair java.lang.Long]"))
+      (is+ {:line (+ line 5)} (by-value "quoted"))
+      (is+ {:line (+ line 6)} (by-value "nil")))
+    (testing "locates a defmethod that isn't a top-level form"
+      (is+ {:line (+ line 8) :column 3} (by-value ":nested")))
+    (testing "doesn't take a defmethod in a comment for the real one"
+      (is+ {:line (+ line 1)} (by-value ":keyword")))
+    (testing "leaves the location out of a method with a computed dispatch value"
+      (is (= {:dispatch-value ":generated"} (by-value ":generated")))))
+  (testing "finds the methods other namespaces define"
+    (is+ {:file "clojure/core_print.clj" :line pos-int?}
+         (->> (xref/multimethod-impls #'print-method)
+              (filter #(= "java.lang.String" (:dispatch-value %)))
+              first))))
 
 (deftest type-protocols-test
   (testing "finds a protocol implemented inline by a defrecord"
