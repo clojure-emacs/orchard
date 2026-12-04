@@ -8,6 +8,7 @@
 
 - [#447](https://github.com/clojure-emacs/orchard/pull/447): Namespaces: add `:exclude-tooling?` option to `query`.
 - [#448](https://github.com/clojure-emacs/orchard/issues/448): Test: mark the errors thrown outside of any test with `:outside-test`.
+- [#455](https://github.com/clojure-emacs/orchard/issues/455): Test: improve fixture-thrown error reporting.
 - [#445](https://github.com/clojure-emacs/orchard/issues/445): Profile: make `profilable?` true of functions only.
 - [#436](https://github.com/clojure-emacs/orchard/issues/436): Trace: refuse to trace the vars of `clojure.core` and `clojure.string`, and the ones that don't hold functions.
 - [#451](https://github.com/clojure-emacs/orchard/pull/451): Xref: fix `fn-deps` and `fn-refs` confusing fns whose names share a prefix.

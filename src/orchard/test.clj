@@ -29,6 +29,7 @@
    [clojure.string :as str]
    [clojure.test :as test]
    [clojure.walk :as walk]
+   [orchard.meta :as m]
    [orchard.query :as query]
    [orchard.stacktrace :as stacktrace]))
 
@@ -309,7 +310,7 @@
   object `ns`. The result has `:outside-test` set, which tells it from the
   error of a test that threw."
   [ns v e message]
-  (binding [test/*testing-vars* (list v)]
+  (binding [test/*testing-vars* (if v (list v) ())]
     (report {:type :error, :fault true, :outside-test true, :expected nil
              :actual e, :message message}))
   (emit-var-results! (ns-name ns) (var-name v)))
@@ -317,22 +318,14 @@
 (defn report-fixture-error
   "Delegate reporting for test fixture errors to the `report` function. This
   finds the erring test fixture in the stacktrace and binds it as the current
-  test var. Test count is decremented to indicate that no tests were run."
-  [ns e]
-  (let [frame (->> (concat (::test/once-fixtures (meta ns))
-                           (::test/each-fixtures (meta ns)))
-                   (keep #(stack-frame e %))
-                   (first))
-        ;; When no fixture frame matches, the throwable didn't originate in a
-        ;; fixture - it escaped the test body itself (e.g. interrupting a test
-        ;; that isn't wrapped in `is`). Guard against that so we report the
-        ;; error instead of crashing on `(symbol nil)`.
-        fixture (some-> frame :var symbol resolve)]
-    (swap! current-report update-in [:summary :test] dec)
-    (if fixture
-      (report-uncaught-error ns fixture e "Uncaught exception in test fixture")
-      (report-uncaught-error ns (last test/*testing-vars*) e
-                             "Uncaught exception during test run"))))
+  test var."
+  [ns fixture e]
+  ;; Decrement test count to indicate that no tests were run.
+  (swap! current-report update-in [:summary :test] dec)
+  (let [v (if (var? fixture)
+            fixture
+            (some-> (class fixture) .getName m/resolve-munged-printed-var))]
+    (report-uncaught-error ns v e "Uncaught exception in test fixture")))
 
 (defmacro ^:private timing
   "Executes `body`, reporting the time it took by persisting it to `time-atom`."
@@ -383,24 +376,27 @@
   (or (some-> @current-report :summary :fail pos?)
       (some-> @current-report :summary :error pos?)))
 
+(defn- fixtured-runner [ns fixtures f]
+  (if-let [[fixture & rst] (seq fixtures)]
+    (try (fixture (fn [] (fixtured-runner ns rst f)))
+         (catch Throwable e
+           (report-fixture-error ns fixture e)))
+    (f)))
+
 (defn- test-vars
   "Call `test-var` on each var, with the fixtures defined for namespace object
   `ns`."
   [ns vars fail-fast?]
-  (let [once-fixture-fn (test/join-fixtures (::test/once-fixtures (meta ns)))
-        each-fixture-fn (test/join-fixtures (::test/each-fixtures (meta ns)))]
-    (try
-      (once-fixture-fn
-       (fn []
-         (reduce (fn [_ v]
-                   (cond-> (each-fixture-fn (fn []
-                                              (test-var v)))
-                     (and fail-fast? (current-run-failed?))
-                     reduced))
-                 nil
-                 vars)))
-      (catch Throwable e
-        (report-fixture-error ns e)))))
+  (let [once-fixtures (::test/once-fixtures (meta ns))
+        each-fixtures (::test/each-fixtures (meta ns))]
+    (fixtured-runner ns once-fixtures
+                     (fn []
+                       (reduce (fn [_ v]
+                                 (fixtured-runner ns each-fixtures
+                                                  (fn [] (test-var v)))
+                                 (when (and fail-fast? (current-run-failed?))
+                                   (reduced nil)))
+                               nil vars)))))
 
 (defn- call-test-ns-hook
   "Call `hook`, the `test-ns-hook` var of namespace object `ns`. Anything it

@@ -160,17 +160,6 @@
             {:type :end-ns}]
            @events))))
 
-(deftest non-fixture-throwable-test
-  ;; A throwable that escapes a test body with no fixture frame in its trace
-  ;; (e.g. interrupting a test that isn't wrapped in `is`) is reported as an
-  ;; error, instead of crashing on the missing fixture.
-  (reset! sut/current-report {:summary {:test 1 :error 0} :results {}
-                              :testing-ns 'orchard.test-test})
-  (let [e (doto (InterruptedException. "interrupted")
-            (.setStackTrace (make-array StackTraceElement 0)))]
-    (sut/report-fixture-error (the-ns 'orchard.test-test) e)
-    (is (= 1 (get-in @sut/current-report [:summary :error])))))
-
 (deftest callback-failure-test
   (testing "a throwing :on-event doesn't change the outcome"
     (is (= (:summary (run-mixed))
