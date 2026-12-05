@@ -6,6 +6,8 @@
 
 ## master (unreleased)
 
+- [#458](https://github.com/clojure-emacs/orchard/pull/458): Test: replace the global `current-report` atom with the dynamic `*current-report*`.
+
 ## 0.49.0 (2026-12-04)
 
 - [#447](https://github.com/clojure-emacs/orchard/pull/447): Namespaces: add `:exclude-tooling?` option to `query`.

@@ -37,26 +37,27 @@
 ;;
 ;; `clojure.test` allows extensible test reporting by rebinding the `report`
 ;; function. The implementation below does this to capture report events in the
-;; `current-report` atom.
+;; atom bound to `*current-report*`.
 
-(def current-report
-  "An atom holding the results of the test run in progress."
-  (atom nil))
+(def ^:dynamic *current-report*
+  "An atom holding the results of the test run in progress. Each run binds its
+  own, so runs on different threads don't mix up their results."
+  nil)
 
 (def ^:dynamic *on-event*
   "The `:on-event` function of the run in progress, if any."
   nil)
 
-(defn- report-reset! []
-  (reset! current-report {:summary {:ns 0
-                                    :var 0
-                                    :test 0
-                                    :pass 0
-                                    :fail 0
-                                    :error 0}
-                          :results {}
-                          :testing-ns nil
-                          :gen-input nil}))
+(defn- new-report []
+  {:summary {:ns 0
+             :var 0
+             :test 0
+             :pass 0
+             :fail 0
+             :error 0}
+   :results {}
+   :testing-ns nil
+   :gen-input nil})
 
 (defn- emit! [event]
   (when *on-event*
@@ -154,8 +155,9 @@
          t :type} m
         v-name (var-name v)
         c (when (seq test/*testing-contexts*) (test/testing-contexts-str))
-        i (count (get-in (:results @current-report {}) [ns v-name]))
-        gen-input (:gen-input @current-report)]
+        current (some-> *current-report* deref)
+        i (count (get-in current [:results ns v-name]))
+        gen-input (:gen-input current)]
 
     ;; Errors outside assertions (faults) do not return an :expected value.
     ;; Type :fail returns :actual value. Type :error returns :error and :line.
@@ -178,7 +180,7 @@
 
 (defn- emit-var-results! [ns v-name]
   (when *on-event*
-    (let [{:keys [results summary]} @current-report]
+    (let [{:keys [results summary]} @*current-report*]
       (emit! {:type :end-var
               :ns ns
               :var v-name
@@ -199,7 +201,7 @@
 (defmulti report
   "Handle reporting for test events.
 
-  This takes a test event map as an argument and updates the `current-report`
+  This takes a test event map as an argument and updates the `*current-report*`
   atom to reflect test results and summary statistics."
   :type)
 
@@ -207,8 +209,8 @@
 
 (defmethod report :begin-test-ns
   [m]
-  (let [ns (ns-name (get m :ns (:testing-ns @current-report)))]
-    (swap! current-report
+  (let [ns (ns-name (get m :ns (:testing-ns @*current-report*)))]
+    (swap! *current-report*
            #(-> %
                 (assoc :testing-ns ns)
                 (update-in [:summary :ns] inc)))
@@ -216,7 +218,7 @@
 
 (defmethod report :begin-test-var
   [_m]
-  (swap! current-report update-in [:summary :var] inc))
+  (swap! *current-report* update-in [:summary :var] inc))
 
 (defn- in-checking-block?
   "Determine whether the report being generated is for a test.chuck `checking` block."
@@ -225,11 +227,11 @@
 
 (defn- report-final-status
   [{:keys [type] :as m}]
-  (let [ns (ns-name (get m :ns (:testing-ns @current-report)))
+  (let [ns (ns-name (get m :ns (:testing-ns @*current-report*)))
         v (last test/*testing-vars*)
         gen-input (when (in-checking-block? m)
-                    (:gen-input @current-report))]
-    (swap! current-report
+                    (:gen-input @*current-report*))]
+    (swap! *current-report*
            #(-> %
                 (update-in [:summary :test] inc)
                 (update-in [:summary type] (fnil inc 0))
@@ -242,20 +244,20 @@
   [{:keys [var-elapsed-time]
     var-ref :var}]
   (let [n (or (some-> var-ref meta :ns ns-name)
-              (:testing-ns @current-report))
+              (:testing-ns @*current-report*))
         v (var-name var-ref)
-        contexts-count (-> @current-report
+        contexts-count (-> @*current-report*
                            (get-in [:results n v])
                            count)]
     (when var-elapsed-time
       ;; The timing info is only valid when the test var contained a single `is` assertion.
       ;; This is because timing works at var (`deftest`) granularity, not at `is` granularity.
       (when (= 1 contexts-count)
-        (swap! current-report
+        (swap! *current-report*
                assoc-in
                [:results n v 0 :elapsed-time]
                var-elapsed-time))
-      (swap! current-report
+      (swap! *current-report*
              assoc-in
              [:var-elapsed-time n v :elapsed-time]
              var-elapsed-time))
@@ -264,8 +266,8 @@
 (defmethod report :end-test-ns
   [{:keys [ns-ref ns-elapsed-time]}]
   (let [n (or (some-> ns-ref ns-name)
-              (:testing-ns @current-report))]
-    (swap! current-report
+              (:testing-ns @*current-report*))]
+    (swap! *current-report*
            assoc-in
            [:ns-elapsed-time n]
            ns-elapsed-time)
@@ -285,11 +287,11 @@
 
 (defmethod report :com.gfredericks.test.chuck.clojure-test/shrunk
   [m]
-  (swap! current-report assoc :gen-input (-> m :shrunk :smallest)))
+  (swap! *current-report* assoc :gen-input (-> m :shrunk :smallest)))
 
 (defn- report-shrinking
   [{:keys [clojure.test.check.clojure-test/params]}]
-  (swap! current-report assoc :gen-input params))
+  (swap! *current-report* assoc :gen-input params))
 
 (defmethod report :clojure.test.check.clojure-test/shrinking
   [m]
@@ -321,25 +323,24 @@
   test var."
   [ns fixture e]
   ;; Decrement test count to indicate that no tests were run.
-  (swap! current-report update-in [:summary :test] dec)
+  (swap! *current-report* update-in [:summary :test] dec)
   (let [v (if (var? fixture)
             fixture
             (some-> (class fixture) .getName m/resolve-munged-printed-var))]
     (report-uncaught-error ns v e "Uncaught exception in test fixture")))
 
 (defmacro ^:private timing
-  "Executes `body`, reporting the time it took by persisting it to `time-atom`."
+  "Executes `body`, returns a vector of result and the time the execution took."
   {:style/indent 1}
-  [time-atom & body]
+  [& body]
   {:pre [(seq body)]}
   `(let [then# (System/currentTimeMillis)
          v# (do
               ~@body)
          took# (- (System/currentTimeMillis)
                   then#)]
-     (reset! ~time-atom {:ms took#
-                         :humanized (str "Completed in " took# " ms")})
-     v#))
+     [v# {:ms took#
+          :humanized (str "Completed in " took# " ms")}]))
 
 ;;; ## Test Execution
 ;;
@@ -355,13 +356,12 @@
     (binding [test/*testing-vars* (conj test/*testing-vars* v)]
       (test/do-report {:type :begin-test-var :var v})
       (test/inc-report-counter :test)
-      (let [time-info (atom nil)
-            result (timing time-info
-                           (try
-                             (t)
-                             ::ok
-                             (catch Throwable e
-                               e)))]
+      (let [[result time-info] (timing
+                                (try
+                                  (t)
+                                  ::ok
+                                  (catch Throwable e
+                                    e)))]
         (when-not (= ::ok result)
           (test/do-report {:type :error
                            :fault true
@@ -370,11 +370,11 @@
                            :message "Uncaught exception, not in assertion"}))
         (test/do-report {:type :end-test-var
                          :var v
-                         :var-elapsed-time @time-info})))))
+                         :var-elapsed-time time-info})))))
 
 (defn- current-run-failed? []
-  (or (some-> @current-report :summary :fail pos?)
-      (some-> @current-report :summary :error pos?)))
+  (or (some-> @*current-report* :summary :fail pos?)
+      (some-> @*current-report* :summary :error pos?)))
 
 (defn- fixtured-runner [ns fixtures f]
   (if-let [[fixture & rst] (seq fixtures)]
@@ -415,14 +415,13 @@
   (binding [test/report report
             test/*report-counters* (ref test/*initial-report-counters*)]
     (test/do-report {:type :begin-test-ns, :ns ns})
-    (let [time-info (atom nil)]
-      (timing time-info
-              (if-let [test-hook (ns-resolve ns 'test-ns-hook)]
-                (call-test-ns-hook ns test-hook)
-                (test-vars ns vars fail-fast?)))
+    (let [[_ time-info] (timing
+                         (if-let [test-hook (ns-resolve ns 'test-ns-hook)]
+                           (call-test-ns-hook ns test-hook)
+                           (test-vars ns vars fail-fast?)))]
       (test/do-report {:type :end-test-ns
                        :ns ns
-                       :ns-elapsed-time @time-info}))))
+                       :ns-elapsed-time time-info}))))
 
 (defn- only-tests
   "Narrow an `[ns vars]` pair down to its test vars, or to nil when the
@@ -437,22 +436,22 @@
   vars are run, and namespaces with neither those nor a `test-ns-hook` are
   left out."
   [corpus {:keys [fail-fast? on-event]}]
-  (report-reset!)
   ;; Results are filed under the outermost testing var and carry the enclosing
   ;; `testing` strings, so start from none of either, even when the run itself
   ;; happens inside a test.
-  (binding [*on-event* on-event
+  (binding [*current-report* (atom (new-report))
+            *on-event* on-event
             test/*testing-vars* (list)
             test/*testing-contexts* (list)]
-    (let [elapsed-time (atom nil)]
-      (timing elapsed-time
-              (reduce (fn [_ [ns vars]]
-                        (test-ns ns vars fail-fast?)
-                        (when (and fail-fast? (current-run-failed?))
-                          (reduced nil)))
-                      nil
-                      (keep only-tests corpus)))
-      (assoc @current-report :elapsed-time @elapsed-time))))
+    (let [[_ elapsed-time]
+          (timing
+           (reduce (fn [_ [ns vars]]
+                     (test-ns ns vars fail-fast?)
+                     (when (and fail-fast? (current-run-failed?))
+                       (reduced nil)))
+                   nil
+                   (keep only-tests corpus)))]
+      (assoc @*current-report* :elapsed-time elapsed-time))))
 
 (defn- with-test-ns-hook-namespaces
   "Augment `corpus` (a map of namespace -> test vars) with namespaces matching
