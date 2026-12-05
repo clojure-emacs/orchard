@@ -21,8 +21,8 @@
                          org.clojure/clojure$sources {:mvn/version "1.11.4"}}}
   :1.12 {:override-deps {org.clojure/clojure {:mvn/version "1.12.5"}
                          org.clojure/clojure$sources {:mvn/version "1.12.5"}}}
-  :1.13 {:override-deps {org.clojure/clojure {:mvn/version "1.13.0-alpha5"}
-                         org.clojure/clojure$sources {:mvn/version "1.13.0-alpha5"}}}
+  :1.13 {:override-deps {org.clojure/clojure {:mvn/version "1.13.0-alpha12"}
+                         org.clojure/clojure$sources {:mvn/version "1.13.0-alpha12"}}}
 
   ;; Should be run together with :dev alias.
   :test {:extra-paths ["test-resources/not-a.jar"
