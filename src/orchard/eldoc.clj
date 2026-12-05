@@ -34,9 +34,16 @@
     member {:member (str member)}
     candidates {:member (->> candidates vals (map :member) first str)}))
 
+(defn- java-field?
+  "True if `info` describes a Java field. A field has no argument types, while
+  a method has a vector of them, even when it takes no arguments."
+  [info]
+  (and (:member info) (not (:argtypes info))))
+
 (defn- extract-eldoc
   [info]
-  (if-let [arglists (seq (-> info extract-arglists format-arglists))]
+  (if-let [arglists (when-not (java-field? info)
+                      (seq (-> info extract-arglists format-arglists)))]
     {:eldoc arglists
      :type (cond
              (:special-form info) "special-form"
