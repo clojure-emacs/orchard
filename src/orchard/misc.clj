@@ -1,6 +1,5 @@
 (ns orchard.misc
-  ;; These will be added in clojure 1.11:
-  (:refer-clojure :exclude [update-keys update-vals pmap])
+  (:refer-clojure :exclude [update-keys update-vals pmap assoc-some])
   (:require
    [clojure.java.io :as io]
    [clojure.string :as str]
@@ -102,7 +101,8 @@
     (apply f (filter identity xs))))
 
 (defn assoc-some
-  "Assoc key-value to the map `m` if `v` is non-nil."
+  "Assoc key-value to the map `m` if `v` is non-nil.
+  FIXME: To be removed once Orchard moves to 1.13 minimal Clojure dependency."
   [m k v]
   (if (nil? v) m (assoc m k v)))
 

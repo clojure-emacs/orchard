@@ -1,6 +1,7 @@
 (ns orchard.print-test
   (:require
    [clojure.test :as t :refer [is are deftest testing]]
+   [matcher-combinators.matchers :as mc]
    [orchard.print :as sut]
    [orchard.test.util :refer [is+]])
   (:import
@@ -196,8 +197,14 @@
       "{:a {(0 1 2 3 4 5 6 7 8 9) 1, ..." {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
       "(1 1 1 1 1 1 1 1 1 1 1 1 1 1 1..." (java.util.ArrayList. ^java.util.Collection (repeat 100 1))
       "java.lang....[] {0, 1, 2, 3, 4..." (into-array Long (range 10))
-      "{:m {:m {:m {:m {:m 1234, :e 1..." (nasty 5)
-      "{:b {:a {:b {:a {:b {:a {:b {:..." graph-with-loop))
+      "{:b {:a {:b {:a {:b {:a {:b {:..." graph-with-loop)
+
+    ;; Key order is contingent on Clojure version.
+    (is+ (mc/any-of "{:m {:m {:m {:m {:m 1234, :e 1..."
+                    "{:a {:a {:a {:a {:a 1234, :b 1...")
+         (binding [sut/*max-atom-length* 10
+                   sut/*max-total-length* 30]
+           (sut/print-str (nasty 5)))))
 
   (testing "writer won't go much over total-length"
     (is (= 2003 (count (binding [sut/*max-total-length* 2000]
@@ -222,8 +229,14 @@
                                          *print-level* 2]
                                  (sut/print-str form)))
     "{:a {(...) 1, 2 3, 4 5, ...}}" {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
-    "[(0 1 2 ...) (10 11 12 ...) (20 21 22 ...) ...]" long-nested-coll
-    "{:m {:m {...}, :e {...}, :l {...}, ...}, :e {:m {...}, :e {...}, :l {...}, ...}, :l {:m {...}, :e {...}, :l {...}, ...}, ...}" (nasty 5))
+    "[(0 1 2 ...) (10 11 12 ...) (20 21 22 ...) ...]" long-nested-coll)
+
+  ;; Key order is contingent on Clojure version.
+  (is+ (mc/any-of "{:m {:m {...}, :e {...}, :l {...}, ...}, :e {:m {...}, :e {...}, :l {...}, ...}, :l {:m {...}, :e {...}, :l {...}, ...}, ...}"
+                  "{:a {:a {...}, :b {...}, :c {...}, ...}, :b {:a {...}, :b {...}, :c {...}, ...}, :c {:a {...}, :b {...}, :c {...}, ...}, ...}")
+       (binding [*print-length* 3
+                 *print-level* 2]
+         (sut/print-str (nasty 5))))
 
   (are [result lvl] (= result (binding [*print-level* lvl]
                                 (sut/print-str (atom {:a (range 10)}))))

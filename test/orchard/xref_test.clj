@@ -76,8 +76,8 @@
          (xref/fn-deps 'orchard.xref-test/dummy-fn)))
 
   (testing "AoT compiled functions return deps"
-    (is+ (mc/equals #{#'clojure.core/conj})
-         (xref/fn-deps reverse)))
+    (is+ #{#'clojure.core/<= #'clojure.core/<}
+         (xref/fn-deps rsubseq)))
 
   (testing "leaves out the deps of a fn whose name starts with this one's"
     (is+ (mc/equals #{#'clojure.core/keyword?})

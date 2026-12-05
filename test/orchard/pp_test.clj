@@ -1,9 +1,11 @@
 (ns orchard.pp-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is are testing]]
+            [matcher-combinators.matchers :as mc]
             [orchard.pp :as sut]
             [orchard.print :as print]
-            [orchard.print-test]))
+            [orchard.print-test]
+            [orchard.test.util :refer [is+]]))
 
 (defn replace-crlf [s]
   (str/replace s #"\r\n" "\n"))
@@ -277,8 +279,15 @@
       "[(1 1 1 1 1 ...)]" [(repeat 1)]
       "{:a {(0 1 2 3 4 ...) 1, 2 3, 4..." {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
       "(1 1 1 1 1..." (java.util.ArrayList. ^java.util.Collection (repeat 100 1))
-      "{:m {:m {:m {:m {:m 1234, :e 1..." (orchard.print-test/nasty 5)
       "{:b {:a {:..." orchard.print-test/graph-with-loop)
+
+    (is+ (mc/any-of "{:m {:m {:m {:m {:m 1234, :e 1..."
+                    "{:a {:a {:a {:a {:a 1234, :b 1...")
+         (binding [print/*max-atom-length* 10
+                   print/*max-total-length* 30
+                   *print-length* 5
+                   *print-level* 10]
+           (sut/pprint-str (orchard.print-test/nasty 5))))
 
     (is (= "java.lang.Long[] {0 1 2 3 4 ....."
            (binding [print/*max-total-length* 30
