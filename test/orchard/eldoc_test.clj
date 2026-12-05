@@ -55,7 +55,19 @@
           :member some?
           :type some?
           :eldoc some?}
-         (eldoc/eldoc (info/info-java 'java.lang.String 'toLowerCase)))))
+         (eldoc/eldoc (info/info-java 'java.lang.String 'toLowerCase))))
+
+  (testing "Java method without arguments"
+    (is+ {:type "function"
+          :eldoc [["this"]]}
+         (eldoc/eldoc (info/info-java 'java.lang.String 'isEmpty))))
+
+  (testing "Java field"
+    (is+ {:class ["java.lang.Math"]
+          :member "PI"
+          :type "variable"
+          :eldoc mc/absent}
+         (eldoc/eldoc (info/info-java 'java.lang.Math 'PI)))))
 
 ;;;; eldoc datomic query
 (def testing-datomic-query '[:find ?x
