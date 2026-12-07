@@ -409,32 +409,37 @@
       (report-uncaught-error ns hook e "Uncaught exception in test-ns-hook"))))
 
 (defn- test-ns
-  "If the namespace object defines a function named `test-ns-hook`, call that.
-  Otherwise, test the specified vars."
-  [ns vars fail-fast?]
+  "Call `hook`, the `test-ns-hook` var of the namespace object, if there's
+  one. Otherwise, test the specified vars."
+  [ns vars hook fail-fast?]
   (binding [test/report report
             test/*report-counters* (ref test/*initial-report-counters*)]
     (test/do-report {:type :begin-test-ns, :ns ns})
     (let [[_ time-info] (timing
-                         (if-let [test-hook (ns-resolve ns 'test-ns-hook)]
-                           (call-test-ns-hook ns test-hook)
+                         (if hook
+                           (call-test-ns-hook ns hook)
                            (test-vars ns vars fail-fast?)))]
       (test/do-report {:type :end-test-ns
                        :ns ns
                        :ns-elapsed-time time-info}))))
 
 (defn- only-tests
-  "Narrow an `[ns vars]` pair down to its test vars, or to nil when the
-  namespace has neither those nor a `test-ns-hook`."
-  [[ns vars]]
-  (let [vars (filter (comp :test meta) vars)]
-    (when (or (seq vars) (ns-resolve ns 'test-ns-hook))
-      [ns vars])))
+  "Narrow an `[ns vars picked?]` triple down to `[ns test-vars hook]`, or to
+  nil when there's nothing to run. `hook` is the namespace's `test-ns-hook`,
+  which runs in place of the vars, like in `clojure.test/test-ns`. Test vars
+  that were `picked?` run without it, like in `clojure.test/test-vars`, so
+  that picking a test doesn't run all the others the hook calls."
+  [[ns vars picked?]]
+  (let [vars (filter (comp :test meta) vars)
+        hook (when-not (and picked? (seq vars))
+               (ns-resolve ns 'test-ns-hook))]
+    (when (or (seq vars) hook)
+      [ns vars hook])))
 
 (defn- run-corpus
-  "Test each `[ns vars]` pair of `corpus` and return the report. Only test
-  vars are run, and namespaces with neither those nor a `test-ns-hook` are
-  left out."
+  "Test each `[ns vars picked?]` triple of `corpus` and return the report.
+  Only test vars are run, and namespaces with neither those nor a
+  `test-ns-hook` are left out."
   [corpus {:keys [fail-fast? on-event]}]
   ;; Results are filed under the outermost testing var and carry the enclosing
   ;; `testing` strings, so start from none of either, even when the run itself
@@ -445,8 +450,8 @@
             test/*testing-contexts* (list)]
     (let [[_ elapsed-time]
           (timing
-           (reduce (fn [_ [ns vars]]
-                     (test-ns ns vars fail-fast?)
+           (reduce (fn [_ [ns vars hook]]
+                     (test-ns ns vars hook fail-fast?)
                      (when (and fail-fast? (current-run-failed?))
                        (reduced nil)))
                    nil
@@ -474,7 +479,9 @@
   "Run the tests found by `var-query` (see `orchard.query/vars`) and return
   the report. Only test vars are run, as if `:test?` was set. Unless it picks
   vars with `:exactly`, namespaces matching its `:ns-query` that run their
-  tests through a `test-ns-hook` are included.
+  tests through a `test-ns-hook` are included, and a namespace that has one
+  runs it in place of its vars. Vars picked with `:exactly` run without the
+  hook of their namespace.
 
   `opts` may contain:
 
@@ -484,27 +491,32 @@
   ([var-query]
    (run-var-query var-query {}))
   ([var-query opts]
-   (let [corpus (group-by (comp :ns meta)
-                          (query/vars var-query))]
-     (run-corpus (cond-> corpus
-                   (not (:exactly var-query))
-                   (with-test-ns-hook-namespaces (:ns-query var-query)))
+   (let [picked? (boolean (:exactly var-query))
+         corpus (cond-> (group-by (comp :ns meta)
+                                  (query/vars var-query))
+                  (not picked?)
+                  (with-test-ns-hook-namespaces (:ns-query var-query)))]
+     (run-corpus (for [[ns vars] corpus] [ns vars picked?])
                  opts))))
 
 (defn run-namespaces
   "Run the tests in map `m`, whose keys are namespace symbols and values are
   the var symbols to test in that namespace (or `nil` to run all its tests),
-  and return the report. `opts` is as for `run-var-query`."
+  and return the report. A namespace's `test-ns-hook` runs in place of its
+  tests when all of them are to run, or when none of the symbols names a
+  test. `opts` is as for `run-var-query`."
   ([m]
    (run-namespaces m {}))
   ([m opts]
    (run-corpus (mapv (fn [[ns vars]]
                        (let [ns (the-ns ns)]
-                         [ns (if vars
-                               ;; Results filed under the fallback name have
-                               ;; no var to run again.
-                               (keep (partial ns-resolve ns)
-                                     (remove #{fallback-var-name} vars))
-                               (vals (ns-interns ns)))]))
+                         [ns
+                          (if vars
+                            ;; Results filed under the fallback name have
+                            ;; no var to run again.
+                            (keep (partial ns-resolve ns)
+                                  (remove #{fallback-var-name} vars))
+                            (vals (ns-interns ns)))
+                          (some? vars)]))
                      m)
                opts)))
