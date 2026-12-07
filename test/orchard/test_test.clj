@@ -103,6 +103,18 @@
   (testing "a namespace with both test vars and a hook runs once"
     (is+ {:summary {:ns 1 :var 2 :test 2 :pass 2}}
          (sut/run-var-query {:ns-query {:exactly ['orchard.test-fixtures.hook-and-vars]}})))
+  (testing "picked tests run without the hook that calls them all"
+    (is+ {:summary {:ns 1 :var 1 :test 1 :pass 1}
+          :results (matchers/equals {'orchard.test-fixtures.hook-and-vars {'a some?}})}
+         (sut/run-var-query {:exactly [#'orchard.test-fixtures.hook-and-vars/a]}))
+    (is+ {:summary {:ns 1 :var 1 :test 1 :pass 1}
+          :results (matchers/equals {'orchard.test-fixtures.hook-and-vars {'b some?}})}
+         (sut/run-namespaces {'orchard.test-fixtures.hook-and-vars ['b]})))
+  (testing "picking the hook, or nothing that is a test, runs the hook"
+    (is+ {:summary {:ns 1 :var 2 :test 2 :pass 2}}
+         (sut/run-namespaces {'orchard.test-fixtures.hook-and-vars ['test-ns-hook]}))
+    (is+ {:summary {:ns 1 :pass 1}}
+         (sut/run-namespaces {'orchard.test-fixtures.hook [sut/fallback-var-name]})))
   (testing "a throwing hook is reported as an error and the run goes on"
     (is+ {:summary {:ns 2 :error 1}
           :results {'orchard.test-fixtures.throwing-hook

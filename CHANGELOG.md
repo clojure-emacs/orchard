@@ -8,6 +8,7 @@
 
 - [#458](https://github.com/clojure-emacs/orchard/pull/458): Test: replace the global `current-report` atom with the dynamic `*current-report*`.
 - [#99](https://github.com/clojure-emacs/orchard/issues/99): Eldoc: report Java fields as `variable` instead of a `function` with an empty arglist.
+- [#431](https://github.com/clojure-emacs/orchard/issues/431): Test: run the picked tests of a namespace without its `test-ns-hook`.
 
 ## 0.49.0 (2026-12-04)
 
