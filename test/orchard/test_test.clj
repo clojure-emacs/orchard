@@ -46,7 +46,14 @@
            (-> report :results (get mixed) (get 'passing) first)))
     (testing "every var gets its own timing"
       (is (= #{'passing 'failing 'erroring 'two-assertions}
-             (set (keys (get-in report [:var-elapsed-time mixed])))))))
+             (set (keys (get-in report [:var-elapsed-time mixed]))))))
+    (testing "every var that ran comes with where it's defined"
+      (is (= #{'passing 'failing 'erroring 'two-assertions}
+             (set (keys (get-in report [:locations mixed])))))
+      (is+ {:file #(and (instance? java.net.URL %)
+                        (.endsWith (str %) "orchard/test_fixtures/mixed.clj"))
+            :line (:line (meta (ns-resolve mixed 'failing)))}
+           (get-in report [:locations mixed 'failing]))))
   (testing "an enclosing `testing` doesn't end up in the results' context"
     (is (= "a context"
            (-> (run-mixed) :results (get mixed) (get 'failing) first :context)))))
@@ -93,7 +100,9 @@
         :results {'orchard.test-fixtures.throwing-fixture
                   {'throwing-fixture [{:type :error
                                        :outside-test true
-                                       :message "Uncaught exception in test fixture"}]}}}
+                                       :message "Uncaught exception in test fixture"}]}}
+        :locations {'orchard.test-fixtures.throwing-fixture
+                    {'throwing-fixture {:file some? :line pos-int?}}}}
        (sut/run-var-query {:ns-query {:exactly ['orchard.test-fixtures.throwing-fixture]}})))
 
 (deftest test-ns-hook-test
@@ -140,7 +149,9 @@
       (is+ {:type :end-var
             :ns mixed
             :var 'failing
-            :results [{:type :fail :expected string?}]}
+            :results [{:type :fail :expected string?}]
+            :file #(.endsWith (str %) "orchard/test_fixtures/mixed.clj")
+            :line (:line (meta (ns-resolve mixed 'failing)))}
            (->> @events (filter (comp #{'failing} :var)) first)))
     (testing "the running summary ends up equal to the final one"
       (is (= (:summary report)
