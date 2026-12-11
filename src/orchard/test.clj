@@ -7,6 +7,10 @@
   pretty-printed expected/actual values, so a client can render them without
   evaluating anything else.
 
+  The report says where each var that ran is defined, under `:locations`, by
+  namespace and var as the results are: a map of `:file`, a URL when the file
+  is found and the path the var has otherwise, and `:line`.
+
   An error thrown by a fixture or a `test-ns-hook` is filed under the name of
   the fixture or the hook, and has `:outside-test true`, since the tests it
   was to run didn't.
@@ -20,7 +24,8 @@
   - `{:type :end-var, :ns ns-sym, :var var-sym, :results [...], :summary {...}}`
     after a test var completes, or a fixture or `test-ns-hook` throws.
     `:results` holds that var's assertion results and `:summary` the running
-    totals of the run.
+    totals of the run. It has the `:file` and `:line` the var is defined at
+    too, when the var says.
   - `{:type :end-ns, :ns ns-sym, :elapsed-time {...}}` after a namespace's
     tests have run."
   {:added "0.45"}
@@ -29,6 +34,7 @@
    [clojure.string :as str]
    [clojure.test :as test]
    [clojure.walk :as walk]
+   [orchard.info :as info]
    [orchard.meta :as m]
    [orchard.query :as query]
    [orchard.stacktrace :as stacktrace]))
@@ -56,6 +62,7 @@
              :fail 0
              :error 0}
    :results {}
+   :locations {}
    :testing-ns nil
    :gen-input nil})
 
@@ -178,14 +185,30 @@
                {:error e
                 :line (:line (stack-frame e f))})))))
 
+(defn- var-location
+  "Where var `v` is defined, as a map of `:file`, a URL when the file is found,
+  and `:line`. Nil for a var that doesn't say."
+  [v]
+  (let [{:keys [file line]} (meta v)]
+    (when (and file line)
+      (assoc (select-keys (info/file-info file) [:file]) :line line))))
+
+(defn- note-location!
+  "File where var `v` of namespace `ns` is defined in the report, for a client
+  to find the var without asking again."
+  [ns v]
+  (when-let [location (var-location v)]
+    (swap! *current-report* assoc-in [:locations ns (var-name v)] location)))
+
 (defn- emit-var-results! [ns v-name]
   (when *on-event*
-    (let [{:keys [results summary]} @*current-report*]
-      (emit! {:type :end-var
-              :ns ns
-              :var v-name
-              :results (get-in results [ns v-name] [])
-              :summary summary}))))
+    (let [{:keys [locations results summary]} @*current-report*]
+      (emit! (merge {:type :end-var
+                     :ns ns
+                     :var v-name
+                     :results (get-in results [ns v-name] [])
+                     :summary summary}
+                    (get-in locations [ns v-name]))))))
 
 ;;; ## test.check integration
 ;;
@@ -217,8 +240,10 @@
     (emit! {:type :begin-ns :ns ns})))
 
 (defmethod report :begin-test-var
-  [_m]
-  (swap! *current-report* update-in [:summary :var] inc))
+  [{v :var}]
+  (swap! *current-report* update-in [:summary :var] inc)
+  (when-let [n (some-> v meta :ns ns-name)]
+    (note-location! n v)))
 
 (defn- in-checking-block?
   "Determine whether the report being generated is for a test.chuck `checking` block."
@@ -312,6 +337,7 @@
   object `ns`. The result has `:outside-test` set, which tells it from the
   error of a test that threw."
   [ns v e message]
+  (note-location! (ns-name ns) v)
   (binding [test/*testing-vars* (if v (list v) ())]
     (report {:type :error, :fault true, :outside-test true, :expected nil
              :actual e, :message message}))

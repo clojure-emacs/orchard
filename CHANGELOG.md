@@ -6,6 +6,8 @@
 
 ## master (unreleased)
 
+- [#461](https://github.com/clojure-emacs/orchard/pull/461): Test: say where each test var that ran is defined, as `:locations` in the report and `:file` and `:line` in the `:end-var` events.
+
 ## 0.50.0 (2026-12-09)
 
 - [#458](https://github.com/clojure-emacs/orchard/pull/458): Test: replace the global `current-report` atom with the dynamic `*current-report*`.
