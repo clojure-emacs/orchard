@@ -1,7 +1,9 @@
 (ns orchard.eldoc
   "Some helper functions to support eldoc-like functionality
   in editors."
-  {:author "Bozhidar Batsov"})
+  {:author "Bozhidar Batsov"}
+  (:require
+   [clojure.string :as str]))
 
 (defn- extract-arglists
   [info]
@@ -68,6 +70,130 @@
          (extract-name-or-member info)
          (extract-eldoc info)
          {:docstring (:doc info)}))
+
+;;; ## Signature
+;;
+;; What `eldoc` returns grew by accretion: a class is a list where a
+;; namespace is a string, a member doesn't say whether it's static, and the
+;; overloads of a Java method can't be told apart. `signature` is the same
+;; information in one shape for vars and Java members alike.
+
+(defn- simple-type
+  "The name of the type `t` without its package, `this` being untyped."
+  [t]
+  (if (or (nil? t) (= 'this t))
+    ""
+    ;; An array type comes as either `char[]` or `char<>`.
+    (-> (last (.split (str t) "\\."))
+        (str/replace "<>" "[]"))))
+
+(defn- member-kind
+  [{:keys [class member modifiers] :as info}]
+  (let [static? (contains? modifiers :static)]
+    (cond
+      (= class member) "constructor"
+      (java-field? info) (if static? "static-field" "field")
+      :else (if static? "static-method" "method"))))
+
+(defn- member-arglists
+  "The arglists of the Java member `info` paired with the types of their
+  arguments, as `[arglist argtypes]`."
+  [{:keys [arglists arglists-types] :as info}]
+  (when-not (java-field? info)
+    (map (fn [arglist types]
+           (let [types (take (count arglist) (concat types (repeat nil)))]
+             ;; Without the sources of the class the arguments are named
+             ;; by their types, which is no type next to a name then.
+             [(mapv #(if (and (= %1 %2) (not= 'this %1)) (simple-type %1) (str %1))
+                    arglist types)
+              (mapv #(if (= %1 %2) "" (simple-type %2)) arglist types)]))
+         arglists
+         (concat arglists-types (repeat nil)))))
+
+(defn- distinct-arglists
+  "Drop from `arglists`, pairs of an arglist and its types, the ones that
+  take what an earlier one does: classes name the arguments of a method they
+  share as they please."
+  [arglists]
+  (->> arglists
+       (reduce (fn [[seen kept] [names types :as arglist]]
+                 (let [k (if (some seq types) types names)]
+                   (if (seen k)
+                     [seen kept]
+                     [(conj seen k) (conj kept arglist)])))
+               [#{} []])
+       second))
+
+(defn- member-signature
+  "The signature of what one or more classes call `member`, `infos` being
+  the info of each."
+  [infos]
+  (let [classes (map (comp str :class) infos)
+        arglists (->> (mapcat member-arglists infos)
+                      distinct-arglists
+                      (sort-by (comp count first)))
+        kinds (distinct (map member-kind infos))
+        {:keys [class member doc]} (first infos)]
+    (cond-> {:name (if (= class member)
+                     (simple-type class)
+                     (str member))
+             ;; The classes may disagree, a field here and a method there.
+             :kind (if (next kinds) "method" (first kinds))}
+      true (merge (if (next classes)
+                    {:classes classes}
+                    {:class (first classes)}))
+      (seq arglists) (assoc :arglists (map first arglists)
+                            :argtypes (map second arglists))
+      (and doc (not (next classes))) (assoc :doc doc))))
+
+(defn- var-signature
+  [{:keys [ns name special-form macro forms arglists doc] :as info}]
+  (let [arglists (if special-form
+                   (map (fn [form]
+                          (let [form (if (coll? form) form [form])]
+                            ;; A form starts with the name of the special
+                            ;; form, which the name says already.
+                            (cond->> form (= name (first form)) rest)))
+                        forms)
+                   arglists)]
+    (cond-> {:name (str name)
+             :kind (cond
+                     special-form "special-form"
+                     (seq arglists) (if macro "macro" "function")
+                     (:class info) "class"
+                     (= ns name) "namespace"
+                     :else "variable")}
+      ns (assoc :ns (str ns))
+      (:class info) (assoc :class (str (:class info)))
+      (seq arglists) (assoc :arglists (->> arglists
+                                           (map #(mapv str %))
+                                           (sort-by count)))
+      doc (assoc :doc doc))))
+
+(defn signature
+  "What an editor shows of `info` while its user types a call.
+
+  The result is a map featuring:
+
+  * :name - of the var, special form, class or Java member
+  * :ns - of a var
+  * :class - of a Java member, or :classes where `info` is of a member that
+    more than one class has, with nothing to tell which one is meant
+  * :kind - one of function, macro, special-form, variable, namespace,
+    class, method, static-method, field, static-field and constructor
+  * :arglists - the argument lists, each a list of strings, the shortest
+    first; absent where there's nothing to call
+  * :argtypes - for a Java member, the types of the arguments of each of
+    :arglists, with an empty string where there's none to tell
+  * :doc
+
+  See `orchard.info/info` for the structure of the `info`. Without one
+  there's no signature."
+  [info]
+  (cond
+    (:candidates info) (member-signature (vals (:candidates info)))
+    (:member info) (member-signature [info])
+    (:name info) (var-signature info)))
 
 (defn datomic-query
   "Return a map with :inputs for a Datomic query's :in clause, formatted for eldoc display."

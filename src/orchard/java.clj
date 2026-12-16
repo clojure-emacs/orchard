@@ -360,6 +360,14 @@
                    :annotated-arglists (mapv :annotated-arglists siblings)
                    :arglists (mapv (partial extract-arglist static?)
                                    siblings)
+                   ;; What `:parameter-types` has of the first overload
+                   ;; only, of them all. Without it there's no telling the
+                   ;; overloads apart that take as many arguments.
+                   :arglists-types (mapv #(extract-parameter-type
+                                           static?
+                                           (update % :parameter-types
+                                                   (fn [types] (or types (:argtypes %)))))
+                                         siblings)
                    :javadoc (javadoc-url class member
                                          (:argtypes m*))))))))
 
