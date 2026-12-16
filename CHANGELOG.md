@@ -6,6 +6,8 @@
 
 ## master (unreleased)
 
+- [#463](https://github.com/clojure-emacs/orchard/pull/463): Eldoc: add `orchard.eldoc/signature`, which says of vars and Java members alike what they are (`:kind`, with static members, fields and constructors told apart) and gives the argument types of the overloads of a Java method.
+
 ## 0.52.0 (2026-12-16)
 
 - [#462](https://github.com/clojure-emacs/orchard/pull/462): Profile: add `profiled-vars` and `profiled-nses`, which say what's being profiled.
