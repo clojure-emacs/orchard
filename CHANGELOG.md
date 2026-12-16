@@ -6,6 +6,8 @@
 
 ## master (unreleased)
 
+## 0.52.0 (2026-12-16)
+
 - [#462](https://github.com/clojure-emacs/orchard/pull/462): Profile: add `profiled-vars` and `profiled-nses`, which say what's being profiled.
 
 ## 0.51.0 (2026-12-12)
