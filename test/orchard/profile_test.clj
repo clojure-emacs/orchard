@@ -80,6 +80,23 @@
   (testing "turning namespace profiling on and then off leaves no vars profiled"
     (is+ empty? (sut/summary))))
 
+(deftest profiled-vars-and-nses-test
+  (sut/unprofile-all)
+  (is (empty? (sut/profiled-vars)))
+  (is (empty? (sut/profiled-nses)))
+  (testing "a profiled var is listed"
+    (sut/profile-var #'sample-ns/qux)
+    (is (= #{#'sample-ns/qux} (sut/profiled-vars)))
+    (is (empty? (sut/profiled-nses))))
+  (testing "a profiled namespace is listed, and so are its vars"
+    (sut/profile-ns 'orchard.trace-test.sample-ns)
+    (is (= #{(the-ns 'orchard.trace-test.sample-ns)} (sut/profiled-nses)))
+    (is (contains? (sut/profiled-vars) #'sample-ns/baz)))
+  (testing "nothing is once it's all unprofiled"
+    (sut/unprofile-all)
+    (is (empty? (sut/profiled-vars)))
+    (is (empty? (sut/profiled-nses)))))
+
 (deftest too-many-samples-test
   (sut/clear)
   (sut/profile-ns 'orchard.trace-test.sample-ns)

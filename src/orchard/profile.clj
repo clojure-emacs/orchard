@@ -90,8 +90,8 @@
 
 ;;;; Public API
 
-(def ^:private profiled-vars (atom #{}))
-(def ^:private profiled-nses (atom #{}))
+(def ^:private profiled-var-set (atom #{}))
+(def ^:private profiled-ns-set (atom #{}))
 
 (defn profilable?
   "Return true if `v` contains a profilable function."
@@ -105,6 +105,17 @@
   (let [v (resolve-var v)]
     (contains? (meta v) ::profiled)))
 
+(defn profiled-vars
+  "Return the set of vars that are profiled, the ones profiled along with their
+  namespace included."
+  []
+  @profiled-var-set)
+
+(defn profiled-nses
+  "Return the set of namespaces profiled with `profile-ns`."
+  []
+  @profiled-ns-set)
+
 (defn profile-var
   "If the specified Var holds a function, its contents is replaced with a version
   wrapped in a profiling call. Can be undone with `unprofile-var`."
@@ -112,7 +123,7 @@
   (let [v (resolve-var v)]
     (when (and (profilable? v) (not (profiled? v)))
       (let [raw-fn @v]
-        (swap! profiled-vars conj v)
+        (swap! profiled-var-set conj v)
         (alter-var-root v #(wrap-profiled v %))
         (alter-meta! v assoc ::profiled raw-fn)
         v))))
@@ -126,7 +137,7 @@
     (when f
       (alter-var-root v (constantly (::profiled (meta v))))
       (alter-meta! v dissoc ::profiled)
-      (swap! profiled-vars disj v)
+      (swap! profiled-var-set disj v)
       v)))
 
 (defn profile-ns
@@ -138,7 +149,7 @@
            vals
            (filter (comp fn? var-get))
            (run! profile-var))
-      (swap! profiled-nses conj ns))))
+      (swap! profiled-ns-set conj ns))))
 
 (defn unprofile-ns
   "Unprofile all Vars in the given namespace."
@@ -148,14 +159,14 @@
          vals
          (filter (comp fn? var-get))
          (run! unprofile-var))
-    (swap! profiled-nses disj ns)))
+    (swap! profiled-ns-set disj ns)))
 
 (defn toggle-profile-ns
   "Profile vars in the given namespace if it's not profiled yet, otherwise undo
   the profiling. Return true if profiling did happen."
   [ns]
   (let [ns (the-ns ns)]
-    (if (contains? @profiled-nses ns)
+    (if (contains? @profiled-ns-set ns)
       (do (unprofile-ns ns)
           false)
       (do (profile-ns ns)
@@ -164,8 +175,8 @@
 (defn unprofile-all
   "Reverses the effect of profiling for all already profiled vars and namespaces."
   []
-  (run! unprofile-ns @profiled-nses)
-  (run! unprofile-var @profiled-vars))
+  (run! unprofile-ns @profiled-ns-set)
+  (run! unprofile-var @profiled-var-set))
 
 (defn summary
   "Returns a map where keys are the profiled function vars, and values are maps
