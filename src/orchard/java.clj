@@ -330,25 +330,43 @@
 ;; specific query: type information for a class name, and member information for
 ;; a class/member combination.
 
+(defn- usable-overload?
+  "Whether code outside of its class can use the overload `m` of a member.
+  One that only the sources know of has no modifiers to tell, and doesn't
+  count."
+  [m]
+  (some (set (:modifiers m)) [:public :protected]))
+
 (defn member-info
   "For the class and member symbols, return Java member info. If the member is
   overloaded, line number and javadoc signature are that of the first overload.
   If the member's definition is in a superclass, info returned will be for the
   implementation. If the member is an instance member, `this` is prepended to its
-  arglists."
+  arglists.
+
+  The overloads that code outside of the class can't use are left out, and a
+  class that has no others is passed over for a superclass that does: `String`
+  has private constructors next to its public ones, and `EnumSet` a private
+  `addAll` where `AbstractCollection` has the public one. A member that nothing
+  outside can use anywhere is returned as it is."
   [class member]
   (let [c
         ;; NOTE: the following code uses `loop` to avoid retaining more objects in memory than necessary.
         ;; `class-info` calls can be expensive given the JavaDoc parsing they can perform.
-        (loop [next-class class]
+        (loop [next-class class
+               unusable nil]
           (let [{:keys [super] :as c-i} (class-info next-class)
-                v (get-in c-i [:members member])]
+                v (get-in c-i [:members member])
+                unusable (or unusable (when v c-i))]
             (cond
-              v c-i
-              (not super) nil
-              :else (recur super))))]
+              (some usable-overload? (vals v)) c-i
+              (not super) unusable
+              :else (recur super unusable))))]
     (when-let [m (get-in c [:members member])]
-      (let [siblings (sort-by :line (vals m))
+      (let [siblings (vals m)
+            siblings (or (seq (filter usable-overload? siblings))
+                         siblings)
+            siblings (sort-by :line siblings)
             m* (first siblings)
             static? (or (:static (:modifiers m*))
                         (= class member))]

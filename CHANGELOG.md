@@ -6,6 +6,8 @@
 
 ## master (unreleased)
 
+- [#464](https://github.com/clojure-emacs/orchard/pull/464): Leave out of the info of a Java member the overloads that other classes can't use, like the private constructors of `String`, unless there are no others.
+
 ## 0.53.0 (2026-12-16)
 
 - [#463](https://github.com/clojure-emacs/orchard/pull/463): Eldoc: add `orchard.eldoc/signature`, which says of vars and Java members alike what they are (`:kind`, with static members, fields and constructors told apart) and gives the argument types of the overloads of a Java method.

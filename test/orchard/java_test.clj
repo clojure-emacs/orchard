@@ -194,6 +194,34 @@
         (is+ nil m3 "in a class that doesn't exist")
         (is m4 "that is a field")
         (is m5 "that is static")
+        (testing "without the overloads other classes can't use"
+          ;; `String` has private and package-private constructors too,
+          ;; like the one that takes a `char[]` and a `boolean`.
+          (let [{:keys [arglists arglists-types modifiers]}
+                (member-info 'java.lang.String 'java.lang.String)]
+            (is (contains? modifiers :public))
+            (is (= (count arglists) (count arglists-types)))
+            (is (= (count arglists)
+                   (count (filter #(java.lang.reflect.Modifier/isPublic (.getModifiers ^java.lang.reflect.Constructor %))
+                                  (.getDeclaredConstructors String)))))))
+        (testing "with an overload the sources know of and reflection doesn't"
+          ;; The constructor of an enum takes a name and an ordinal that
+          ;; its source doesn't have, and `classLoader` is a field that
+          ;; reflection hides.
+          (is (member-info 'java.util.concurrent.TimeUnit 'java.util.concurrent.TimeUnit))
+          ;; Without the sources of the JDK there's no such member.
+          (is (contains? #{nil 'classLoader}
+                         (:member (member-info 'java.lang.Class 'classLoader)))))
+        (testing "from the superclass, when the class has only a private one"
+          ;; `EnumSet` has a private `addAll` of its own, which takes an
+          ;; array, and inherits the public one of `AbstractCollection`.
+          (is+ {:modifiers #(contains? % :public)
+                :arglists-types [['this 'java.util.Collection]]}
+               (member-info 'java.util.EnumSet 'addAll)))
+        (testing "that no other class can use, when it's all there is"
+          (is+ {:arglists [[]]
+                :modifiers #{:private}}
+               (member-info 'java.lang.Math 'java.lang.Math)))
         (testing "implemented on immediate superclass"
           (is (not= 'java.lang.Object (:class m6)))
           (is (not= 'java.lang.Object (:class m7)))
