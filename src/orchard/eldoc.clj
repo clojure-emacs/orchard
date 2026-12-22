@@ -5,6 +5,17 @@
   (:require
    [clojure.string :as str]))
 
+(defn- well-formed-arglists
+  "The `arglists` that are lists of arguments. The metadata of a var is
+  whatever its author put there, so it can be anything: a single arglist, a
+  string, the arglists still quoted."
+  [arglists]
+  (let [arglists (if (and (seq? arglists) (= 'quote (first arglists)))
+                   (second arglists)
+                   arglists)]
+    (when (sequential? arglists)
+      (filter sequential? arglists))))
+
 (defn- extract-arglists
   [info]
   (cond
@@ -17,7 +28,7 @@
                             (mapcat :arglists)
                             distinct
                             (sort-by count))
-    :else (:arglists info)))
+    :else (well-formed-arglists (:arglists info))))
 
 (defn- format-arglists [raw-arglists]
   (map #(mapv str %) raw-arglists))
@@ -95,11 +106,19 @@
       (java-field? info) (if static? "static-field" "field")
       :else (if static? "static-method" "method"))))
 
+(defn- callable?
+  "Whether Clojure code can call the Java member `info`, going by its
+  modifiers where it has them."
+  [{:keys [modifiers] :as info}]
+  (or (not (contains? info :modifiers))
+      (some modifiers [:public :protected])))
+
 (defn- member-arglists
   "The arglists of the Java member `info` paired with the types of their
-  arguments, as `[arglist argtypes]`."
+  arguments, as `[arglist argtypes]`. One that can't be called, like the
+  private constructor of `Math`, has none."
   [{:keys [arglists arglists-types] :as info}]
-  (when-not (java-field? info)
+  (when (and (callable? info) (not (java-field? info)))
     (map (fn [arglist types]
            (let [types (take (count arglist) (concat types (repeat nil)))]
              ;; Without the sources of the class the arguments are named
@@ -146,16 +165,22 @@
                             :argtypes (map second arglists))
       (and doc (not (next classes))) (assoc :doc doc))))
 
+(def ^:private clause-arglists
+  "The arguments of the clauses of `try`, whose info is that of `try`."
+  '{catch [[classname name expr*]]
+    finally [[expr*]]})
+
 (defn- var-signature
   [{:keys [ns name special-form macro forms arglists doc] :as info}]
-  (let [arglists (if special-form
-                   (map (fn [form]
-                          (let [form (if (coll? form) form [form])]
-                            ;; A form starts with the name of the special
-                            ;; form, which the name says already.
-                            (cond->> form (= name (first form)) rest)))
-                        forms)
-                   arglists)]
+  (let [arglists (cond
+                   (not special-form) (well-formed-arglists arglists)
+                   (clause-arglists name) (clause-arglists name)
+                   :else (map (fn [form]
+                                (let [form (if (coll? form) form [form])]
+                                  ;; A form starts with the name of the special
+                                  ;; form, which the name says already.
+                                  (cond->> form (= name (first form)) rest)))
+                              forms))]
     (cond-> {:name (str name)
              :kind (cond
                      special-form "special-form"

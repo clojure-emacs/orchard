@@ -99,6 +99,13 @@
           :ns mc/absent
           :arglists [["expr*" "catch-clause*" "finally-clause?"]]}
          (eldoc/signature (info/info 'clojure.core 'try)))
+    (is+ {:name "catch"
+          :kind "special-form"
+          :arglists [["classname" "name" "expr*"]]}
+         (eldoc/signature (info/info 'clojure.core 'catch)))
+    (is+ {:name "finally"
+          :arglists [["expr*"]]}
+         (eldoc/signature (info/info 'clojure.core 'finally)))
     (is+ {:arglists (mc/embeds [["Classname/staticMethod" "args*"]])}
          (eldoc/signature (info/info 'clojure.core '.))))
 
@@ -138,6 +145,25 @@
                       (mc/prefix [[]]))
           :argtypes (mc/prefix [[]])}
          (eldoc/signature (info/info-java 'java.lang.String 'java.lang.String))))
+
+  (testing "a constructor nothing can call, without arglists"
+    (is+ {:class "java.lang.Math"
+          :name "Math"
+          :kind "constructor"
+          :arglists mc/absent
+          :argtypes mc/absent}
+         (eldoc/signature (info/info-java 'java.lang.Math 'java.lang.Math))))
+
+  (testing "a var whose arglists aren't lists of arguments"
+    (is+ {:kind "function" :arglists [["x"]]}
+         (eldoc/signature {:name 'f :arglists '([x] oops)}))
+    (is+ {:kind "function" :arglists [["x"]]}
+         (eldoc/signature {:name 'f :arglists '(quote ([x]))}))
+    (doseq [arglists ['(a b) "([x])" 42 '[x]]]
+      (is+ {:kind "variable" :arglists mc/absent}
+           (eldoc/signature {:name 'f :arglists arglists}))
+      (is+ {:type "variable" :eldoc mc/absent}
+           (eldoc/eldoc {:name 'f :ns 'user :arglists arglists}))))
 
   (testing "nothing, a namespace"
     (is+ nil (eldoc/signature nil))
