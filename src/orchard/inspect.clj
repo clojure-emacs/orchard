@@ -19,7 +19,7 @@
    [orchard.print :as print])
   (:import
    (java.lang.reflect Constructor Field Method Modifier)
-   (java.util Arrays List Map)
+   (java.util Arrays List Map Set)
    (orchard.print Diff DiffColl)))
 
 ;;
@@ -77,7 +77,7 @@
   (cond
     (nil? obj) :nil
     (string? obj) :string
-    (set? obj) :set
+    (instance? Set obj) :set
     (instance? Map obj) :map
     (instance? List obj) :list
     (var? obj) :var
@@ -104,6 +104,7 @@
 (defn- counted-length [{:keys [page-size]} obj]
   (cond (instance? clojure.lang.Counted obj) (count obj)
         (instance? Map obj) (.size ^Map obj)
+        (instance? Set obj) (.size ^Set obj)
         (array? obj) (java.lang.reflect.Array/getLength obj)
         ;; Count small lazy collections (<= page-size).
         (pageable? obj) (let [bc (bounded-count (inc page-size) obj)]

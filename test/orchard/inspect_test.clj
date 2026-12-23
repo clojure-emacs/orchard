@@ -688,8 +688,7 @@
 
 (deftest inspect-java-hashmap-test
   (testing "inspecting java.util.Map descendants prints a key-value coll"
-    (let [^java.util.Map the-map {:a 1, :b 2, :c 3}
-          rendered (render (inspect (java.util.HashMap. the-map)))
+    (let [rendered (render (inspect (java.util.HashMap. {:a 1, :b 2, :c 3})))
           contents (contents-section rendered)]
       (is+ (matchers/prefix ["Class: "
                              [:value "java.util.HashMap" 0]
@@ -704,6 +703,18 @@
            contents)
       (is+ (matchers/embeds ["  " [:value ":c" pos?] " = " [:value "3" pos?] [:newline]])
            contents))))
+
+(deftest inspect-java-hashset-test
+  (testing "inspecting java.util.Map descendants prints a key-value coll"
+    (is+ (matchers/prefix ["Class: " [:value "java.util.HashSet" 0] [:newline]
+                           "Count: 10" [:newline]
+                           [:newline]
+                           "--- Contents:" [:newline]
+                           "  0. " [:value "0" number?] [:newline]
+                           "  1. " [:value "1" number?] [:newline]
+                           "  2. " [:value "2" number?] [:newline]
+                           "  3. " [:value "3" number?] [:newline]])
+         (render (inspect (java.util.HashSet. ^java.util.Collection (range 10)))))))
 
 (deftest inspect-java-object-test
   (testing "inspecting any Java object prints its fields"
