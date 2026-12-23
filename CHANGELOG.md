@@ -6,6 +6,8 @@
 
 ## master (unreleased)
 
+## 0.53.1 (2026-12-23)
+
 - [#464](https://github.com/clojure-emacs/orchard/pull/464): Leave out of the info of a Java member the overloads that other classes can't use, like the private constructors of `String`, unless there are no others.
 - [#464](https://github.com/clojure-emacs/orchard/pull/464): Have `orchard.eldoc/signature` and `orchard.eldoc/eldoc` skip the `:arglists` of a var that aren't lists of arguments, where they threw, and have `signature` give the arguments of `catch` and `finally` instead of the form of `try`, and no arglists for a Java member that can't be called.
 
