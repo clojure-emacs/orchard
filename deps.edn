@@ -15,8 +15,6 @@
                                                            :git/sha "dfb30dd"}
                      nubank/matcher-combinators {:mvn/version "3.9.1"}}}
 
-  :1.10 {:override-deps {org.clojure/clojure {:mvn/version "1.10.3"}
-                         org.clojure/clojure$sources {:mvn/version "1.10.3"}}}
   :1.11 {:override-deps {org.clojure/clojure {:mvn/version "1.11.4"}
                          org.clojure/clojure$sources {:mvn/version "1.11.4"}}}
   :1.12 {:override-deps {org.clojure/clojure {:mvn/version "1.12.5"}

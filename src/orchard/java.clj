@@ -270,16 +270,16 @@
                                    :javadoc    (javadoc-url class)})]
       (update result :members
               (fn [members]
-                (misc/update-vals
+                (update-vals
+                 members
                  (fn [arities]
-                   (misc/update-vals
+                   (update-vals
+                    arities
                     #(let [static? (:static (:modifiers %))]
                        (-> %
                            (assoc :annotated-arglists
                                   (extract-annotated-arglists static? package %))
-                           (dissoc :non-generic-argtypes)))
-                    arities))
-                 members))))))
+                           (dissoc :non-generic-argtypes)))))))))))
 
 #_(class-info* `Thread)
 #_(class-info* 'clojure.lang.PersistentList)

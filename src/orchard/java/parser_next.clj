@@ -395,16 +395,16 @@
   TypeElement ; => class, interface, enum
   (parse-info* [c env]
     {:class   (typesym c env)
-     :members (->> (.getEnclosedElements c)
-                   (filterv #(#{ElementKind/CONSTRUCTOR
-                                ElementKind/METHOD
-                                ElementKind/FIELD
-                                ElementKind/ENUM_CONSTANT}
-                              (.getKind ^Element %)))
-                   (mapv #(parse-info % env))
-                   ;; Index by name, argtypes. Args for fields are nil.
-                   (group-by :name)
-                   (misc/update-vals #(zipmap (mapv :non-generic-argtypes %) %)))})
+     :members (-> (->> (.getEnclosedElements c)
+                       (filterv #(#{ElementKind/CONSTRUCTOR
+                                    ElementKind/METHOD
+                                    ElementKind/FIELD
+                                    ElementKind/ENUM_CONSTANT}
+                                  (.getKind ^Element %)))
+                       (mapv #(parse-info % env))
+                       ;; Index by name, argtypes. Args for fields are nil.
+                       (group-by :name))
+                  (update-vals #(zipmap (mapv :non-generic-argtypes %) %)))})
 
   ExecutableElement ;; => method, constructor
   (parse-info* [o env]
