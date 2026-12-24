@@ -6,6 +6,8 @@
 
 ## master (unreleased)
 
+- [#467](https://github.com/clojure-emacs/orchard/pull/467): **BREAKING**: Drop support for Clojure 1.10.
+
 ## 0.53.2 (2026-12-28)
 
 - [#465](https://github.com/clojure-emacs/orchard/pull/465): Inspector: correctly render Java sets.

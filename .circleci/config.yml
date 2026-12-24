@@ -214,7 +214,7 @@ workflows:
             alias: "test-older"
             parameters:
               jdk_version: [jdk8, jdk27]
-              clojure_version: ["1.10", "1.11"]
+              clojure_version: ["1.11"]
           <<: *run_always
       - test:
           matrix:
