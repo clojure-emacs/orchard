@@ -142,9 +142,9 @@
                            (do (print-coll-item w (.next it) map?)
                                (recur (unchecked-dec remaining)))
                            ;; There are more items but we reached the limit.
-                           (.write w "...")))))
+                           (.write w "…")))))
                  ;; Special case: ran out of nesting levels.
-                 (.write w "..."))
+                 (.write w "…"))
                (.write w suffix))
            ;; Special case: collection has zero elements.
            (do (.write w prefix)
@@ -166,7 +166,7 @@
             e (char-escape-string c)]
         (if e (.write w e) (.append w c))))
     (when truncate?
-      (.write w "..."))
+      (.write w "…"))
     (.append w \")))
 
 (defmethod print :scalar [^Object x, ^Writer w]
@@ -356,3 +356,12 @@
       (try (print x writer)
            (catch TruncatingStringWriter$TotalLimitExceeded _)))
     (.toString writer)))
+
+(defn ellipsize
+  "Truncate string `s` to precisely length `len.` Puts … as the last
+  character. Thus `len` must be >= 2."
+  [s len]
+  {:pre [(>= len 2)]}
+  (if (<= (count s) len)
+    s
+    (str (subs s 0 (dec len)) "…")))

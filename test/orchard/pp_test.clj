@@ -79,29 +79,29 @@
   (is (= "(:a (:b (:c (:d))))\n" (pp '(:a (:b (:c (:d)))) :print-level 5)))
 
   ;; Print length
-  (is (= "(...)\n" (pp '() :print-length 0)))
-  (is (= "[...]\n" (pp [] :print-length 0)))
-  (is (= "#{...}\n" (pp #{} :print-length 0)))
-  (is (= "{...}\n" (pp {} :print-length 0)))
-  (is (= "(...)\n" (pp (cons 1 '()) :print-length 0))) ; Cons
-  (is (= "(...)\n" (pp (range) :print-length 0)))
-  (is (= "(0 ...)\n" (pp (range) :print-length 1)))
-  (is (= "(...)\n" (pp '(1 2 3) :print-length 0)))
-  (is (= "(1 ...)\n" (pp '(1 2 3) :print-length 1)))
-  (is (= "(1 2 ...)\n" (pp '(1 2 3) :print-length 2)))
+  (is (= "(…)\n" (pp '() :print-length 0)))
+  (is (= "[…]\n" (pp [] :print-length 0)))
+  (is (= "#{…}\n" (pp #{} :print-length 0)))
+  (is (= "{…}\n" (pp {} :print-length 0)))
+  (is (= "(…)\n" (pp (cons 1 '()) :print-length 0))) ; Cons
+  (is (= "(…)\n" (pp (range) :print-length 0)))
+  (is (= "(0 …)\n" (pp (range) :print-length 1)))
+  (is (= "(…)\n" (pp '(1 2 3) :print-length 0)))
+  (is (= "(1 …)\n" (pp '(1 2 3) :print-length 1)))
+  (is (= "(1 2 …)\n" (pp '(1 2 3) :print-length 2)))
   (is (= "(1 2 3)\n" (pp '(1 2 3) :print-length 3)))
   (is (= "(1 2 3)\n" (pp '(1 2 3) :print-length 4)))
 
   ;; Print level and print length
   (is (= "#\n" (pp {} :print-level 0 :print-length 0)))
-  (is (= "{...}\n" (pp {} :print-level 1 :print-length 0)))
+  (is (= "{…}\n" (pp {} :print-level 1 :print-length 0)))
   (is (= "#\n" (pp {} :print-level 0 :print-length 1)))
   (is (= "{}\n" (pp {} :print-level 1 :print-length 1)))
 
   (is (= "#\n" (pp {:a 1 :b 2} :print-level 0 :print-length 0)))
-  (is (= "{...}\n" (pp {:a 1 :b 2} :print-level 1 :print-length 0)))
+  (is (= "{…}\n" (pp {:a 1 :b 2} :print-level 1 :print-length 0)))
   (is (= "#\n" (pp {:a 1 :b 2} :print-level 0 :print-length 1)))
-  (is (= "{#, ...}\n" (pp {:a 1 :b 2} :print-level 1 :print-length 1)))
+  (is (= "{#, …}\n" (pp {:a 1 :b 2} :print-level 1 :print-length 1)))
 
   ;; Width
   (is (= "{[]\n [ab000000000000000000000000000000000000000000000000000000000000000N]}\n"
@@ -128,7 +128,7 @@
   (is (= "#\n"
          (pp '('#{boolean char floats}) :max-width 23 :print-level 0)))
 
-  (is (= "(...)\n"
+  (is (= "(…)\n"
          (pp '('#{boolean char floats}) :max-width 23 :print-length 0)))
 
   (is (= "('#{boolean\n    char\n    floats})\n"
@@ -159,13 +159,13 @@
   ;; Sorted maps
   (is (= "{}\n" (pp (sorted-map))))
   (is (= "{:a 1, :b 2}\n" (pp (sorted-map :a 1 :b 2))))
-  (is (= "{:a 1, ...}\n" (pp (sorted-map :a 1 :b 2) :print-length 1)))
+  (is (= "{:a 1, …}\n" (pp (sorted-map :a 1 :b 2) :print-length 1)))
   (is (= "{:a 1,\n :b 2}\n" (pp (sorted-map :a 1 :b 2) :max-width 7)))
 
   ;; Sorted sets
   (is (= "#{}\n" (pp (sorted-set))))
   (is (= "#{1 2 3}\n" (pp (sorted-set 1 2 3))))
-  (is (= "#{1 ...}\n" (pp (sorted-set 1 2 3) :print-length 1)))
+  (is (= "#{1 …}\n" (pp (sorted-set 1 2 3) :print-length 1)))
   (is (= "#{1\n  2\n  3}\n" (pp (sorted-set 1 2 3) :max-width 3)))
 
   ;; Symbolic
@@ -180,17 +180,17 @@
   (is (= "#{[:a 1]}\n" (pp #{(find {:a 1} :a)})))
   (is (= "#\n" (pp (find {:a 1} :a) :print-level 0)))
   (is (= "[:a 1]\n" (pp (find {:a 1} :a) :print-level 1)))
-  (is (= "[...]\n" (pp (find {:a 1} :a) :print-length 0)))
-  (is (= "[:a ...]\n" (pp (find {:a 1} :a) :print-length 1)))
-  (is (= "[...]\n" (pp (find {:a 1} :a) :print-level 1 :print-length 0)))
+  (is (= "[…]\n" (pp (find {:a 1} :a) :print-length 0)))
+  (is (= "[:a …]\n" (pp (find {:a 1} :a) :print-length 1)))
+  (is (= "[…]\n" (pp (find {:a 1} :a) :print-level 1 :print-length 0)))
   (is (= "#\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-level 0)))
   (is (= "#\n" (pp (find {:a 1} :a) :print-level 0 :print-length 1)))
   (is (= "#\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-level 0 :print-length 0)))
   (is (= "[# #]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-level 1)))
-  (is (= "[# ...]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-level 1 :print-length 1)))
-  (is (= "[...]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-length 0 :print-level 1)))
-  (is (= "[...]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-length 0)))
-  (is (= "[[:a ...] ...]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-length 1)))
+  (is (= "[# …]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-level 1 :print-length 1)))
+  (is (= "[…]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-length 0 :print-level 1)))
+  (is (= "[…]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-length 0)))
+  (is (= "[[:a …] …]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-length 1)))
   (is (= "[[:a 1] [:b 1]]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-level 2)))
   (is (= "[[:a 1] [:b 1]]\n" (pp (find {[:a 1] [:b 1]} [:a 1]) :print-level 3)))
   (is (= "[0\n 1]\n" (pp (find {0 1} 0) :max-width 2))))
@@ -226,8 +226,8 @@
   (is (= "(#)\n" (pp '('#{boolean char floats}) :print-level 1 :print-length 1)))
 
   ;; reader macro characters do not count towards *print-length*
-  (is (= "(...)\n" (pp '('#{boolean char floats}) :print-length 0)))
-  (is (= "('#{boolean ...})\n" (pp '('#{boolean char floats}) :print-length 1))))
+  (is (= "(…)\n" (pp '('#{boolean char floats}) :print-length 0)))
+  (is (= "('#{boolean …})\n" (pp '('#{boolean char floats}) :print-length 1))))
 
 (deftest map-entry-separator-test
   (is (= "{:a 1, :b 2}\n" (pp {:a 1 :b 2}))))
@@ -273,29 +273,29 @@
                                            *print-length* 5
                                            *print-level* 10]
                                    (sut/pprint-str form)))
-      "\"aaaaaaaaa..." (apply str (repeat 300 "a"))
-      "[\"aaaaaaaaa... \"aaaaaaaaa...]" [(apply str (repeat 300 "a")) (apply str (repeat 300 "a"))]
-      "(1 1 1 1 1 ...)" (repeat 1)
-      "[(1 1 1 1 1 ...)]" [(repeat 1)]
-      "{:a {(0 1 2 3 4 ...) 1, 2 3, 4..." {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
-      "(1 1 1 1 1..." (java.util.ArrayList. ^java.util.Collection (repeat 100 1))
-      "{:b {:a {:..." orchard.print-test/graph-with-loop)
+      "\"aaaaaaaaa…" (apply str (repeat 300 "a"))
+      "[\"aaaaaaaaa… \"aaaaaaaaa…]" [(apply str (repeat 300 "a")) (apply str (repeat 300 "a"))]
+      "(1 1 1 1 1 …)" (repeat 1)
+      "[(1 1 1 1 1 …)]" [(repeat 1)]
+      "{:a {(0 1 2 3 4 …) 1, 2 3, 4 5…" {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
+      "(1 1 1 1 1…" (java.util.ArrayList. ^java.util.Collection (repeat 100 1))
+      "{:b {:a {:…" orchard.print-test/graph-with-loop)
 
-    (is+ (mc/any-of "{:m {:m {:m {:m {:m 1234, :e 1..."
-                    "{:a {:a {:a {:a {:a 1234, :b 1...")
+    (is+ (mc/any-of "{:m {:m {:m {:m {:m 1234, :e 1…"
+                    "{:a {:a {:a {:a {:a 1234, :b 1…")
          (binding [print/*max-atom-length* 10
                    print/*max-total-length* 30
                    *print-length* 5
                    *print-level* 10]
            (sut/pprint-str (orchard.print-test/nasty 5))))
 
-    (is (= "java.lang.Long[] {0 1 2 3 4 ....."
+    (is (= "java.lang.Long[] {0 1 2 3 4 …}…"
            (binding [print/*max-total-length* 30
                      *print-length* 5]
              (sut/pprint-str (into-array Long (range 10)))))))
 
   (testing "writer won't go much over total-length"
-    (is (= 2003 (count (binding [print/*max-total-length* 2000]
+    (is (= 2001 (count (binding [print/*max-total-length* 2000]
                          (print/print-str orchard.print-test/infinite-map)))))))
 
 ;; A type whose print-method renders multiple lines (like a tech.ml.dataset

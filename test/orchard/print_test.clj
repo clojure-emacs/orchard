@@ -53,7 +53,7 @@
 (deftype PrintMethodMap []
   java.util.Map)
 (defmethod print-method PrintMethodMap [_ ^java.io.Writer w]
-  (.write w "#dataset[...]"))
+  (.write w "#dataset[…]"))
 
 ;; The exact shape of a `tech.ml.dataset` dataset: implements both
 ;; java.util.Map and IPersistentMap, and defines its own `print-method`.
@@ -66,7 +66,7 @@
 (deftype PrintMethodList []
   java.util.List)
 (defmethod print-method PrintMethodList [_ ^java.io.Writer w]
-  (.write w "#custom-list[...]"))
+  (.write w "#custom-list[…]"))
 
 ;; An IPersistentMap that does NOT implement java.util.Map. Orchard's :map
 ;; printer requires java.util.Map, so such types must print via print-method.
@@ -131,12 +131,12 @@
   (are [result strings] (match? result (apply sample-writer 5 20 strings))
     "1" ["1"]
     "hello" ["hello"]
-    "longs..." ["longstring"]
-    "longs...longs...tail" ["longstring" "longstring" "tail"]
-    "longs...longs...unfi..." ["longstring" "longstring" "unfit"]
+    "longs…" ["longstring"]
+    "longs…longs…tail" ["longstring" "longstring" "tail"]
+    "longs…longs…unfit…" ["longstring" "longstring" "unfitted"]
     "hellohellohellohello" ["hello" "hello" "hello" "hello"]
-    "hellohellohellohello..." ["hello" "hello" "hello" "hello" "hello"]
-    "hellohellohihihihell..." ["hello" "hello" "hi" "hi" "hi" "hello"]
+    "hellohellohellohello…" ["hello" "hello" "hello" "hello" "hello"]
+    "hellohellohihihihell…" ["hello" "hello" "hi" "hi" "hi" "hello"]
     "" ["" "" "" "" ""]))
 
 (deftest print-no-limits
@@ -190,59 +190,59 @@
     (are [result form] (= result (binding [sut/*max-atom-length* 10
                                            sut/*max-total-length* 30]
                                    (sut/print-str form)))
-      "\"aaaaaaaaaa...\"" (apply str (repeat 300 "a"))
-      "[\"aaaaaaaaaa...\" \"aaaaaaaaaa....." [(apply str (repeat 300 "a")) (apply str (repeat 300 "a"))]
-      "(1 1 1 1 1 1 1 1 1 1 1 1 1 1 1..." (repeat 1)
-      "[(1 1 1 1 1 1 1 1 1 1 1 1 1 1 ..." [(repeat 1)]
-      "{:a {(0 1 2 3 4 5 6 7 8 9) 1, ..." {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
-      "(1 1 1 1 1 1 1 1 1 1 1 1 1 1 1..." (java.util.ArrayList. ^java.util.Collection (repeat 100 1))
-      "java.lang....[] {0, 1, 2, 3, 4..." (into-array Long (range 10))
-      "{:b {:a {:b {:a {:b {:a {:b {:..." graph-with-loop)
+      "\"aaaaaaaaaa…\"" (apply str (repeat 300 "a"))
+      "[\"aaaaaaaaaa…\" \"aaaaaaaaaa…\"]" [(apply str (repeat 300 "a")) (apply str (repeat 300 "a"))]
+      "(1 1 1 1 1 1 1 1 1 1 1 1 1 1 1…" (repeat 1)
+      "[(1 1 1 1 1 1 1 1 1 1 1 1 1 1 …" [(repeat 1)]
+      "{:a {(0 1 2 3 4 5 6 7 8 9) 1, …" {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
+      "(1 1 1 1 1 1 1 1 1 1 1 1 1 1 1…" (java.util.ArrayList. ^java.util.Collection (repeat 100 1))
+      "java.lang.…[] {0, 1, 2, 3, 4, …" (into-array Long (range 10))
+      "{:b {:a {:b {:a {:b {:a {:b {:…" graph-with-loop)
 
     ;; Key order is contingent on Clojure version.
-    (is+ (mc/any-of "{:m {:m {:m {:m {:m 1234, :e 1..."
-                    "{:a {:a {:a {:a {:a 1234, :b 1...")
+    (is+ (mc/any-of "{:m {:m {:m {:m {:m 1234, :e 1…"
+                    "{:a {:a {:a {:a {:a 1234, :b 1…")
          (binding [sut/*max-atom-length* 10
                    sut/*max-total-length* 30]
            (sut/print-str (nasty 5)))))
 
   (testing "writer won't go much over total-length"
-    (is (= 2003 (count (binding [sut/*max-total-length* 2000]
+    (is (= 2001 (count (binding [sut/*max-total-length* 2000]
                          (sut/print-str infinite-map))))))
 
   (testing "doesn't stack overflow when printing self-referential collections"
-    (is (= 5105 (count (sut/print-str infinite-map))))))
+    (is (= 5103 (count (sut/print-str infinite-map))))))
 
 (deftest print-clojure-limits
   (are [result form] (= result (binding [*print-length* 5
                                          *print-level* 3]
                                  (sut/print-str form)))
-    "(1 1 1 1 1 ...)" (repeat 1)
-    "[(1 1 1 1 1 ...)]" [(repeat 1)]
-    "{:a {(0 1 2 3 4 ...) 1, 2 3, 4 5, 6 7, 8 9, ...}}" {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
-    "(1 1 1 1 1 ...)" (java.util.ArrayList. ^java.util.Collection (repeat 100 1))
-    "(0 1 2 3 4 ...)" (eduction (range 10))
-    "java.lang.Long[] {0, 1, 2, 3, 4, ...}" (into-array Long (range 10))
-    "{:b {:a {:b {...}}}}" graph-with-loop)
+    "(1 1 1 1 1 …)" (repeat 1)
+    "[(1 1 1 1 1 …)]" [(repeat 1)]
+    "{:a {(0 1 2 3 4 …) 1, 2 3, 4 5, 6 7, 8 9, …}}" {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
+    "(1 1 1 1 1 …)" (java.util.ArrayList. ^java.util.Collection (repeat 100 1))
+    "(0 1 2 3 4 …)" (eduction (range 10))
+    "java.lang.Long[] {0, 1, 2, 3, 4, …}" (into-array Long (range 10))
+    "{:b {:a {:b {…}}}}" graph-with-loop)
 
   (are [result form] (= result (binding [*print-length* 3
                                          *print-level* 2]
                                  (sut/print-str form)))
-    "{:a {(...) 1, 2 3, 4 5, ...}}" {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
-    "[(0 1 2 ...) (10 11 12 ...) (20 21 22 ...) ...]" long-nested-coll)
+    "{:a {(…) 1, 2 3, 4 5, …}}" {:a {(range 10) 1, 2 3, 4 5, 6 7, 8 9, 10 11}}
+    "[(0 1 2 …) (10 11 12 …) (20 21 22 …) …]" long-nested-coll)
 
   ;; Key order is contingent on Clojure version.
-  (is+ (mc/any-of "{:m {:m {...}, :e {...}, :l {...}, ...}, :e {:m {...}, :e {...}, :l {...}, ...}, :l {:m {...}, :e {...}, :l {...}, ...}, ...}"
-                  "{:a {:a {...}, :b {...}, :c {...}, ...}, :b {:a {...}, :b {...}, :c {...}, ...}, :c {:a {...}, :b {...}, :c {...}, ...}, ...}")
+  (is+ (mc/any-of "{:m {:m {…}, :e {…}, :l {…}, …}, :e {:m {…}, :e {…}, :l {…}, …}, :l {:m {…}, :e {…}, :l {…}, …}, …}"
+                  "{:a {:a {…}, :b {…}, :c {…}, …}, :b {:a {…}, :b {…}, :c {…}, …}, :c {:a {…}, :b {…}, :c {…}, …}, …}")
        (binding [*print-length* 3
                  *print-level* 2]
          (sut/print-str (nasty 5))))
 
   (are [result lvl] (= result (binding [*print-level* lvl]
                                 (sut/print-str (atom {:a (range 10)}))))
-    "#atom[...]" 0
-    "#atom[{...}]" 1
-    "#atom[{:a (...)}]" 2
+    "#atom[…]" 0
+    "#atom[{…}]" 1
+    "#atom[{:a (…)}]" 2
     "#atom[{:a (0 1 2 3 4 5 6 7 8 9)}]" 3))
 
 (deftest print-non-iterable
@@ -261,13 +261,13 @@
     (is (= "#<PrintMethodRecord 1>" (sut/print-str (->PrintMethodRecord 1 nil)))))
 
   (testing "Java collections with a custom print-method are rendered with it (CIDER #4088)"
-    (is (= "#dataset[...]" (sut/print-str (PrintMethodMap.)))))
+    (is (= "#dataset[…]" (sut/print-str (PrintMethodMap.)))))
 
   (testing "types implementing both IPersistentMap and java.util.Map honor their print-method (tech.ml.dataset shape)"
     (is (= "#dataset[5x2]" (sut/print-str (PrintMethodDataset.)))))
 
   (testing "Java lists with a custom print-method are rendered with it"
-    (is (= "#custom-list[...]" (sut/print-str (PrintMethodList.)))))
+    (is (= "#custom-list[…]" (sut/print-str (PrintMethodList.)))))
 
   (testing "a self-referential value uses its print-method instead of overflowing (#412)"
     (let [x (->PrintMethodRecord 2 nil)]
