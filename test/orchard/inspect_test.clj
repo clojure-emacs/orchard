@@ -42,6 +42,9 @@
 (def long-map (into (sorted-map) (zipmap (range 70) (range 70))))
 (def long-nested-coll (vec (map #(range (* % 10) (+ (* % 10) 80)) (range 200))))
 
+(defn- long-str [char]
+  (apply str (repeat 100 char)))
+
 (defrecord TestRecord [a b c d])
 
 (defn- section-name [item]
@@ -1127,6 +1130,43 @@
              (inspect/set-view-mode :table)
              render
              (contents-section))))
+
+  (testing "columns are truncated so that the table fits into :max-table-width"
+    (let [max-width #(apply max (map count %))]
+      (testing "by default"
+        (is (<= 130
+                (max-width (-> (repeat 3 (into {:id 1} (map (fn [i] [(keyword (str "k" i)) (long-str i)]))
+                                               (range 6)))
+                               inspect
+                               (inspect/set-view-mode :table)
+                               render
+                               contents-section))
+                140)))
+      (testing "with custom width"
+        (is (<= 90 (max-width (-> (repeat 3 (into {:id 1} (map (fn [i] [(keyword (str "k" i)) (long-str i)]))
+                                                  (range 6)))
+                                  (inspect {:max-table-width 100})
+                                  (inspect/set-view-mode :table)
+                                  render
+                                  contents-section))
+                100)))
+      (testing "narrow columns leave their space to the wide ones"
+        (is (= ["  | " [:value "#" 1] " | " [:value ":a" 2] " | " [:value ":b" 3] " |                  " [:value ":c" 4] " | " [:newline]
+                "  |---+----+----+---------------------|" [:newline]
+                "  | " [:value "0" 5] " |  " [:value "1" 6] " |  " [:value "2" 7] " | " [:value "xxxxxxxxxxxxxxxxxxx" 8] " | "]
+               (-> (inspect [{:a 1 :b 2 :c (long-str "x")}] {:max-table-width 40})
+                   (inspect/set-view-mode :table)
+                   render
+                   contents-section))))
+      (testing "headers are not truncated and their width is available to values"
+        (is (= ["  | " [:value "#" 1] " | " [:value ":quite-a-long-key" 2] " |       " [:value ":b" 3] " | " [:newline]
+                "  |---+-------------------+----------|" [:newline]
+                "  | " [:value "0" 4] " | " [:value "xxxxxxxxxxxxxxxxx" 5] " | " [:value "yyyyyyyy" 6] " | "]
+               (-> (inspect [{:quite-a-long-key (long-str "x") :b (long-str "y")}]
+                            {:max-table-width 10})
+                   (inspect/set-view-mode :table)
+                   render
+                   contents-section))))))
 
   (testing "in :table view-mode lists of vectors are rendered as tables"
     (is+ {"Contents"
