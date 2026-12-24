@@ -45,6 +45,7 @@
    :max-atom-length  150
    :max-value-length 10000   ; To avoid printing huge graphs and Exceptions.
    :table-column-width 70
+   :max-table-width  140     ; Best effort, tables may end up slightly wider.
    :max-coll-size    5
    :max-nested-depth nil
    :analytics-size-cutoff  100000
@@ -258,7 +259,7 @@
   (sibling* inspector 1))
 
 (defn- validate-config [{:keys [page-size max-atom-length max-value-length
-                                max-coll-size max-nested-depth
+                                max-coll-size max-nested-depth max-table-width
                                 analytics-size-cutoff pretty-print]
                          :as config}]
   (when (some? page-size) (pre-ex (pos-int? page-size)))
@@ -266,6 +267,7 @@
   (when (some? max-value-length) (pre-ex (pos-int? max-value-length)))
   (when (some? max-coll-size) (pre-ex (pos-int? max-coll-size)))
   (when (some? max-nested-depth) (pre-ex (pos-int? max-nested-depth)))
+  (when (some? max-table-width) (pre-ex (pos-int? max-table-width)))
   (when (some? analytics-size-cutoff) (pre-ex (pos-int? analytics-size-cutoff)))
   (when (some? pretty-print) (pre-ex (contains? #{true false} pretty-print)))
   (select-keys config (keys default-inspector-config)))
@@ -278,7 +280,10 @@
   `:max-atom-length` - maximum length of atomic value before truncating
   `:max-value-length` - maximum length of a whole printed value before truncating
   `:max-coll-size` - maximum number of collection items to print before truncating
-  `:max-nested-depth` - maximum nesting level to print before truncating"
+  `:max-nested-depth` - maximum nesting level to print before truncating
+  `:table-column-width` - maximum width of a single column in table view mode
+  `:max-table-width` - approximate maximum width of the whole table in table view
+                       mode, wide columns are truncated further to fit into it"
   [inspector config-override]
   (as-> (validate-config config-override) config
     ;; If page size is changed, reset the current page.
@@ -502,6 +507,48 @@
           inspector
           mappable))
 
+(def ^:private min-table-cell-width
+  "Don't shrink table cells below this width. Equals to the smallest total limit
+  supported by `TruncatingStringWriter` plus the ellipsis."
+  8)
+
+(defn- table-cell-budget
+  "Find the maximum cell budget at which the table fits into `available` characters.
+  `columns` is a list of `[header-width content-width]`. Columns
+  narrower than the budget leave the unused space to the wider ones.
+  Headers are never truncated, so a column always takes at least its
+  header width."
+  [columns available]
+  (let [widest (transduce (map second) max min-table-cell-width columns)]
+    (loop [budget widest]
+      (if (or (= budget min-table-cell-width)
+              (<= (transduce (map (fn [[header content]]
+                                    (max header (min content budget))))
+                             + columns)
+                  available))
+        budget
+        (recur (dec budget))))))
+
+(defn- shrink-table-rows
+  "Reprint the cells in `pr-rows` that are too wide for the table to fit into
+  `:max-table-width`. Rows and `pr-ks` consist of `[value printed-value]` pairs."
+  [{:keys [max-table-width indentation]} pr-ks pr-rows]
+  (let [header-widths (mapv #(count (second %)) pr-ks)
+        content-widths (reduce (fn [widths row]
+                                 (mapv #(max %1 (count (second %2))) widths row))
+                               (mapv (constantly 0) pr-ks)
+                               pr-rows)
+        ;; Each column is followed by " | ", and the row is prefixed with "| ".
+        decorations (+ (or indentation 0) 2 (* 3 (count pr-ks)))
+        budget (table-cell-budget (map vector header-widths content-widths)
+                                  (- max-table-width decorations))
+        shrink-cell (fn [header-width [v pr-v :as cell]]
+                      (let [width (max budget header-width)]
+                        (if (> (count pr-v) width)
+                          [v (subs v 0 width)]
+                          cell)))]
+    (mapv #(mapv shrink-cell header-widths %) pr-rows)))
+
 (defn- render-chunk-as-table [inspector chunk idx-starts-from]
   (let [m-i map-indexed
         fst (first chunk)
@@ -521,6 +568,7 @@
                                      ks))))
                       chunk)
         pr-ks (into [["#" "#"]] (map (fn [k] [k (print/print-str k)])) ks)
+        pr-rows (shrink-table-rows inspector pr-ks pr-rows)
 
         widths (m-i (fn [i [_ pr-k]]
                       (apply max (count pr-k)

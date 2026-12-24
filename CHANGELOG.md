@@ -7,6 +7,7 @@
 ## master (unreleased)
 
 - [#465](https://github.com/clojure-emacs/orchard/pull/465): Inspector: correctly render Java sets.
+- [#466](https://github.com/clojure-emacs/orchard/pull/466): Inspector: attempt to fit table in table view into 140 characters.
 
 ## 0.53.1 (2026-12-23)
 
