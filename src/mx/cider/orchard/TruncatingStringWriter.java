@@ -22,7 +22,7 @@ public class TruncatingStringWriter extends StringWriter {
         if (singleWriteLimit < 2) {
             throw new IllegalArgumentException("Bad singleWriteLimit: " + singleWriteLimit);
         }
-        if (totalLimit < 5) {
+        if (totalLimit < 2) {
             throw new IllegalArgumentException("Bad totalLimit: " + totalLimit);
         }
         this.singleWriteLimit = singleWriteLimit;
@@ -30,8 +30,8 @@ public class TruncatingStringWriter extends StringWriter {
     }
 
     private void writeEllipsis() {
-        super.write("...");
-        totalLimit -= 3;
+        super.write("…");
+        totalLimit--;
     }
 
     @Override

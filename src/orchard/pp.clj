@@ -242,13 +242,13 @@
 
       ;; Print S-expression content
       (if (= *print-length* 0)
-        (write writer "...")
+        (write writer "…")
         (when (seq form)
           (loop [form form index 0]
             (if (= index *print-length*)
               (do
                 (when (= mode :miser) (write writer (:indentation opts)))
-                (write writer "..."))
+                (write writer "…"))
 
               (do
                 ;; In miser mode, prepend indentation to every form
@@ -302,13 +302,13 @@
       (pprint-meta form writer opts mode)
       (write writer o)
       (if (= *print-length* 0)
-        (write writer "...")
+        (write writer "…")
         (when (seq form)
           (loop [form form index 0]
             (if (= index *print-length*)
               (do
                 (when (= mode :miser) (write writer (:indentation opts)))
-                (write writer "..."))
+                (write writer "…"))
 
               (do
                 (when (and (= mode :miser) (pos? index))
