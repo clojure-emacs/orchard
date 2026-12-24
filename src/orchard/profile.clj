@@ -190,7 +190,7 @@
   "Return profiling results as a list of stats maps, optimized to be viewed with
   `orchard.inspect`."
   []
-  (sort-by #(str (:name %)) (vals (misc/update-vals format-stats-for-inspector (summary)))))
+  (sort-by #(str (:name %)) (mapv format-stats-for-inspector (vals (summary)))))
 
 (defn clear
   "Clears all profiling results."
