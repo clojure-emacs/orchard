@@ -42,6 +42,9 @@
 (def long-map (into (sorted-map) (zipmap (range 70) (range 70))))
 (def long-nested-coll (vec (map #(range (* % 10) (+ (* % 10) 80)) (range 200))))
 
+(defn- long-str [char]
+  (apply str (repeat 100 char)))
+
 (defrecord TestRecord [a b c d])
 
 (defn- section-name [item]
@@ -630,7 +633,7 @@
                     :value))))
 
     (testing "if meta is larger than page size, render it as a single value"
-      (is+ ["  " [:value "{0 0, 7 7, 1 1, 4 4, 15 15, ...}" pos?]]
+      (is+ ["  " [:value "{0 0, 7 7, 1 1, 4 4, 15 15, …}" pos?]]
            (-> [:a :b :c :d :e]
                (with-meta (zipmap (range 20) (range)))
                inspect
@@ -642,14 +645,14 @@
   (testing "inspect respects :max-atom-length and :max-coll-size configuration"
     (is+ (matchers/prefix
           ["Class: "
-           [:value "clojure.lang.Persist..." 0]
+           [:value "clojure.lang.Persist…" 0]
            [:newline]
            "Count: 1"
            [:newline]
            [:newline]
            "--- Contents:"
            [:newline]
-           "  0. " [:value "[111111 2222 333 ...]" 1]
+           "  0. " [:value "[111111 2222 333 …]" 1]
            [:newline]])
          (-> [[111111 2222 333 44 5]]
              (inspect {:max-atom-length 20, :max-coll-size 3})
@@ -664,7 +667,7 @@
            [:newline]
            "--- Contents:"
            [:newline]
-           "  0. " [:value "(\"long value\" \"long value\" \"long value\" \"long valu..." 1]
+           "  0. " [:value "(\"long value\" \"long value\" \"long value\" \"long valu…" 1]
            [:newline]])
          (-> [(repeat "long value")]
              (inspect {:max-value-length 50})
@@ -680,7 +683,7 @@
            [:newline]
            "--- Contents:"
            [:newline]
-           "  0. " [:value "[[[[[[...]]]]]]" 1]
+           "  0. " [:value "[[[[[[…]]]]]]" 1]
            [:newline]])
          (-> [[[[[[[[[[1]]]]]]]]]]
              (inspect {:max-nested-depth 5})
@@ -937,7 +940,7 @@
     (is+ {nil
           ["Class: " [:value "clojure.lang.Atom" 0] [:newline]
            #"^Identity hash code:" [:newline]
-           "Deref: " [:value "(1 1 1 1 1 ...)" pos?]]
+           "Deref: " [:value "(1 1 1 1 1 …)" pos?]]
 
           "Deref"
           ["  Class: " [:value "clojure.lang.Repeat" pos?] [:newline]
@@ -967,7 +970,7 @@
           ["  " [:value "#namespace[clojure.core]" pos?]
            " = "
            [:value #=(str "[#'clojure.core/primitives-classnames #'clojure.core/+' #'clojure.core/decimal? "
-                          "#'clojure.core/restart-agent #'clojure.core/sort-by ...]") pos?]]
+                          "#'clojure.core/restart-agent #'clojure.core/sort-by …]") pos?]]
 
           "Imports"
           ["  " [:value #"^\{.*Enum java.lang.Enum.*NullPointerException java.lang.NullPointerException.*" pos?]]
@@ -976,7 +979,7 @@
           ["  " [:value #=(str "{ends-with? #'clojure.string/ends-with?, "
                                "replace-first-char #'clojure.string/replace-first-char, "
                                "capitalize #'clojure.string/capitalize, "
-                               "reverse #'clojure.string/reverse, join #'clojure.string/join, ...}") pos?]]}
+                               "reverse #'clojure.string/reverse, join #'clojure.string/join, …}") pos?]]}
          (-> (find-ns 'clojure.string) inspect render group-sections))))
 
 (deftest inspect-throwable-test
@@ -1019,7 +1022,7 @@
            [:value "clojure.core.Eduction" 0]
            [:newline]
            "Value: "
-           [:value "(0 1 2 3 4 ...)" 1]
+           [:value "(0 1 2 3 4 …)" 1]
            [:newline]
            #"^Identity hash code: "]
 
@@ -1117,16 +1120,53 @@
              group-sections)))
 
   (testing "wide columns are truncated"
-    (is+ ["  | " [:value "#" pos?] " |       " [:value ":a" pos?] " |      " [:value ":bb" pos?] " | " [:newline]
-          "  |---+----------+----------|" [:newline]
-          "  | " [:value "0" pos?] " | " [:value "\"aaaa..." pos?] " | " [:value "\"bbbb..." pos?] " | " [:newline]
-          "  | " [:value "1" pos?] " | " [:value "\"aaaa..." pos?] " | " [:value "\"bbbb..." pos?] " | " [:newline]
-          "  | " [:value "2" pos?] " | " [:value "\"aaaa..." pos?] " | " [:value "\"bbbb..." pos?] " | "]
-         (-> (repeat 3 {:a "aaaaaaaaaa", :bb "bbbbbbbbb"})
+    (is+ ["  | " [:value "#" pos?] " |     " [:value ":a" pos?] " |    " [:value ":bb" pos?] " | " [:newline]
+          "  |---+--------+--------|" [:newline]
+          "  | " [:value "0" pos?] " | " [:value "\"aaaa…" pos?] " | " [:value "\"bbbb…" pos?] " | " [:newline]
+          "  | " [:value "1" pos?] " | " [:value "\"aaaa…" pos?] " | " [:value "\"bbbb…" pos?] " | " [:newline]
+          "  | " [:value "2" pos?] " | " [:value "\"aaaa…" pos?] " | " [:value "\"bbbb…" pos?] " | "]
+         (-> (repeat 3 {:a "aaaaaaaaaaaaaa", :bb "bbbbbbbbbbbbb"})
              (inspect {:table-column-width 5})
              (inspect/set-view-mode :table)
              render
              (contents-section))))
+
+  (testing "columns are truncated so that the table fits into :max-table-width"
+    (let [max-width #(apply max (map count %))]
+      (testing "by default"
+        (is (<= 130
+                (max-width (-> (repeat 3 (into {:id 1} (map (fn [i] [(keyword (str "k" i)) (long-str i)]))
+                                               (range 6)))
+                               inspect
+                               (inspect/set-view-mode :table)
+                               render
+                               contents-section))
+                140)))
+      (testing "with custom width"
+        (is (<= 90 (max-width (-> (repeat 3 (into {:id 1} (map (fn [i] [(keyword (str "k" i)) (long-str i)]))
+                                                  (range 6)))
+                                  (inspect {:max-table-width 100})
+                                  (inspect/set-view-mode :table)
+                                  render
+                                  contents-section))
+                100)))
+      (testing "narrow columns leave their space to the wide ones"
+        (is (= ["  | " [:value "#" 1] " | " [:value ":a" 2] " | " [:value ":b" 3] " |                  " [:value ":c" 4] " | " [:newline]
+                "  |---+----+----+---------------------|" [:newline]
+                "  | " [:value "0" 5] " |  " [:value "1" 6] " |  " [:value "2" 7] " | " [:value "\"xxxxxxxxxxxxxxxxx…" 8] " | "]
+               (-> (inspect [{:a 1 :b 2 :c (long-str "x")}] {:max-table-width 40})
+                   (inspect/set-view-mode :table)
+                   render
+                   contents-section))))
+      (testing "headers are not truncated and their width is available to values"
+        (is (= ["  | " [:value "#" 1] " | " [:value ":quite-a-long-key" 2] " |  " [:value ":b" 3] " | " [:newline]
+                "  |---+-------------------+-----|" [:newline]
+                "  | " [:value "0" 4] " | " [:value "\"xxxxxxxxxxxxxxx…" 5] " | " [:value "\"y…" 6] " | "]
+               (-> (inspect [{:quite-a-long-key (long-str "x") :b (long-str "y")}]
+                            {:max-table-width 10})
+                   (inspect/set-view-mode :table)
+                   render
+                   contents-section))))))
 
   (testing "in :table view-mode lists of vectors are rendered as tables"
     (is+ {"Contents"
