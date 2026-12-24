@@ -1,5 +1,5 @@
 (ns orchard.misc
-  (:refer-clojure :exclude [update-keys update-vals pmap assoc-some])
+  (:refer-clojure :exclude [pmap assoc-some])
   (:require
    [clojure.java.io :as io]
    [clojure.string :as str]
@@ -76,20 +76,6 @@
      (.lock l#)
      (try ~@body
           (finally (.unlock l#)))))
-
-(defn update-vals
-  "Update the values of map `m` via the function `f`."
-  [f m]
-  (reduce-kv (fn [acc k v]
-               (assoc acc k (f v)))
-             {} m))
-
-(defn update-keys
-  "Update the keys of map `m` via the function `f`."
-  [f m]
-  (reduce-kv (fn [acc k v]
-               (assoc acc (f k) v))
-             {} m))
 
 (defn deep-merge
   "Merge maps recursively. When vals are not maps, last value wins."

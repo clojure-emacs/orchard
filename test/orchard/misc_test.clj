@@ -13,24 +13,6 @@
   (is (= 'WAT (misc/as-sym "WAT")))
   (is (= 'WAT (misc/as-sym 'WAT))))
 
-(deftest update-vals-test
-  (is (= (misc/update-vals inc {1 2 3 4 5 6})
-         {1 3 3 5 5 7}))
-  (is (= (misc/update-vals range {1 2 3 4 5 6})
-         '{5 (0 1 2 3 4 5), 3 (0 1 2 3), 1 (0 1)}))
-  (is (= (misc/update-vals str {:a :b :c :d :e :f})
-         {:e ":f", :c ":d", :a ":b"}))
-  (is (= (misc/update-vals odd? {1 2 3 4 5 6})
-         {1 false 3 false 5 false})))
-
-(deftest update-keys-test
-  (is (= (misc/update-keys inc {1 2 3 4 5 6})
-         {2 2, 4 4, 6 6}))
-  (is (= (misc/update-keys range {1 2 3 4 5 6})
-         '{(0) 2, (0 1 2) 4, (0 1 2 3 4) 6}))
-  (is (= (misc/update-keys str {:a :b :c :d :e :f})
-         {":a" :b, ":c" :d, ":e" :f})))
-
 (deftest parse-java-version-test
   (is (= (misc/parse-java-version "1.8.0") 8))
   (is (= (misc/parse-java-version "11") 11))
