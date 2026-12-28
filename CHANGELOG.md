@@ -6,6 +6,8 @@
 
 ## master (unreleased)
 
+## 0.53.2 (2026-12-28)
+
 - [#465](https://github.com/clojure-emacs/orchard/pull/465): Inspector: correctly render Java sets.
 - [#466](https://github.com/clojure-emacs/orchard/pull/466): Inspector: attempt to fit table in table view into 140 characters.
 - [#466](https://github.com/clojure-emacs/orchard/pull/466): Print: use unicode ellipsis … as truncation indicator.
