@@ -200,9 +200,9 @@
   [v]
   (let [v (resolve-var v)
         value @v]
-    (boolean (and (or (fn? value) (instance? clojure.lang.MultiFn value))
-                  (not (:macro (meta v)))
-                  (not (untraceable-nses (ns-name (.ns v))))))))
+    (and (or (fn? value) (instance? clojure.lang.MultiFn value))
+         (not (:macro (meta v)))
+         (not (untraceable-nses (ns-name (.ns v)))))))
 
 (defn traced?
   "Return true if the given var is currently traced."
