@@ -47,6 +47,7 @@
 (defmethod test-render :many [x] (map #(method-dep %) (:items x)))
 
 ;; Supports #'fn-deps-test
+#_:clj-kondo/ignore
 (deftest sample-test
   (is (xref/fn-refs #'dummy-fn)))
 
